@@ -36,7 +36,7 @@ test('rejects a request with no token', async () => {
 });
 test('accepts a valid token (header or cookie)', async () => {
   const t = await token(good);
-  assert.deepEqual(await checkAccess(req(t), env), { ok: true, email: 'me@example.com' });
+  assert.deepEqual(await checkAccess(req(t), env), { ok: true, email: 'me@example.com', mode: 'access' });
   assert.equal((await checkAccess(req(null, `a=1; CF_Authorization=${t}`), env)).ok, true);
 });
 test('rejects wrong audience, expired, bad signature, and unknown key', async () => {

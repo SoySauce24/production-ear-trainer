@@ -166,7 +166,11 @@
   </div>
   <div class="status" id="libStatus"></div>
   <div class="small muted" id="cloudStatus"></div>
-  <div class="small muted" id="libStorage" style="margin-bottom:10px"></div>
+  <div class="row" id="loginBox" hidden style="margin:8px 0">
+    <input type="password" id="loginPw" placeholder="Library password" autocomplete="current-password" style="background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;min-width:240px">
+    <button class="btn primary" id="loginBtn">Sign in</button>
+  </div>
+  <div class="row" style="margin-bottom:10px"><div class="small muted" id="libStorage"></div><div class="spacer"></div><button class="btn" id="logoutBtn" hidden style="padding:3px 10px">Sign out</button></div>
   <details class="card" style="margin-bottom:16px">
     <summary style="cursor:pointer;font-weight:600">Recommended Cambridge-MT sessions</summary>
     <p class="small muted">On the <a href="https://cambridge-mt.com/ms/mtk/" target="_blank" rel="noopener">Mixing Secrets library</a>, search the page for the artist name and download the Multitrack ZIP, or the smaller Edited Excerpt to start. Then drop the ZIP here. The library allows non-profit educational use, so keep these for your own practice. The "good for" notes go by genre, so check the stems once they are in.</p>
@@ -871,7 +875,7 @@ async function zipExtract(file, en) {
 }
 
 /* ---------- private cloud library (Cloudflare Worker + R2, behind Cloudflare Access) ---------- */
-const cloud = { on: false, status: '' };
+const cloud = { on: false, status: '', login: false, partSize: 50 * 1024 * 1024, limit: 0, kind: '' };
 const apiUrl = (p) => new URL('api/' + p, location.href).toString();
 async function cloudInit() {
   if (!/^https?:$/.test(location.protocol)) { cloud.status = 'Cloud storage works in the online version of the app. Files you add here stay in this browser.'; return; }
@@ -880,10 +884,18 @@ async function cloudInit() {
     const ct = r.headers.get('content-type') || '';
     if (r.ok && ct.includes('json')) {
       const d = await r.json();
+      userMeta = userMeta.filter(m => !m.cloud);
       for (const m of d.items || []) { m.cloud = true; userMeta.push(m); }
-      cloud.on = true; cloud.status = 'Connected to your private cloud library.';
-    } else if (r.status === 503 || r.status === 401 || r.status === 403) {
-      cloud.status = 'Cloud storage is locked until Cloudflare Access is set up for this site (see the README). Files you add go to this browser for now.';
+      cloud.on = true; cloud.login = false;
+      cloud.partSize = +r.headers.get('x-part-size') || cloud.partSize;
+      cloud.limit = +r.headers.get('x-storage-limit') || 0;
+      cloud.kind = r.headers.get('x-storage') || '';
+      cloud.auth = r.headers.get('x-auth') || '';
+      cloud.status = 'Connected to your private cloud library.';
+    } else if (ct.includes('json') && (r.status === 503 || r.status === 401 || r.status === 403)) {
+      const d = await r.json().catch(() => ({}));
+      cloud.login = !!d.login;
+      cloud.status = d.login ? 'Sign in to use your cloud library. Until then, files you add stay in this browser.' : (d.error || 'Cloud storage is locked.') + ' Files you add go to this browser for now.';
     } else cloud.status = '';
   } catch (e) { cloud.status = ''; }
 }
@@ -898,15 +910,14 @@ function putManifest() {
   return manifestChain;
 }
 async function saveMeta(m) { if (m.cloud) await putManifest(); else await idb.putMeta(m); }
-const PART = 50 * 1024 * 1024;
 async function cloudUpload(key, blob, onProgress) {
-  const k = encodeURIComponent(key);
+  const k = encodeURIComponent(key), PART = cloud.partSize;
   if (blob.size <= PART) {
     const r = await fetch(apiUrl('audio/' + key), { method: 'PUT', body: blob, headers: { 'content-type': blob.type || 'application/octet-stream' } });
     if (!r.ok) throw new Error('Upload failed (' + r.status + ')');
     onProgress && onProgress(1); return;
   }
-  // Big files go up in 50 MB parts (Workers cap a single request body at 100 MB)
+  // Big files go up in parts (Workers cap a single request body at 100 MB; KV values are kept small)
   const c = await fetch(apiUrl('mpu/create?key=' + k), { method: 'POST', headers: { 'x-content-type': blob.type || 'application/octet-stream' } });
   if (!c.ok) throw new Error('Upload failed to start (' + c.status + ')');
   const { uploadId } = await c.json(), u = encodeURIComponent(uploadId), parts = [], n = Math.ceil(blob.size / PART);
@@ -923,6 +934,13 @@ async function cloudUpload(key, blob, onProgress) {
     throw e;
   }
 }
+async function cloudLogin(password) {
+  const r = await fetch(apiUrl('login'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password }) });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Sign-in failed');
+  await cloudInit();
+}
+async function cloudLogout() { await fetch(apiUrl('logout'), { method: 'POST' }); userMeta = userMeta.filter(m => !m.cloud); cloud.on = false; await cloudInit(); }
+function cloudUsed() { return cloudItems().reduce((s, m) => s + (m.members ? 0 : m.size || 0), 0); }
 async function cloudDelete(key) { const r = await fetch(apiUrl('audio/' + key), { method: 'DELETE' }); if (!r.ok && r.status !== 404) throw new Error('Delete failed (' + r.status + ')'); }
 const slug = (s) => (s || 'files').normalize('NFKD').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'files';
 
@@ -1308,10 +1326,12 @@ async function removeSources(ids) {
 }
 async function renderStorage() {
   const parts = [];
-  if (cloud.on) parts.push(`Cloud library: ${cloudItems().filter(m => !m.members).length} files, ${fmtBytes(cloudItems().reduce((s, m) => s + (m.size || 0), 0))}.`);
+  if (cloud.on) parts.push(`Cloud library: ${cloudItems().filter(m => !m.members).length} files, ${fmtBytes(cloudUsed())}${cloud.limit ? ` of ${fmtBytes(cloud.limit)}` : ''}.`);
   if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); parts.push(`This browser: ${fmtBytes(e.usage || 0)} used of about ${fmtBytes(e.quota || 0)}.`); }
   $('libStorage').textContent = parts.join(' ');
   $('cloudStatus').textContent = cloud.status;
+  $('loginBox').hidden = !cloud.login;
+  $('logoutBtn').hidden = !(cloud.on && cloud.auth === 'password');
 }
 
 /* ---------- importing: files, folders, and ZIPs ---------- */
@@ -1367,7 +1387,10 @@ function openImportDialog(cands) {
 function impSummary() {
   const use = pendingCands.filter(c => c.use), bytes = use.reduce((s, c) => s + c.size, 0);
   const drums = use.filter(c => c.type === 'drums').length;
-  $('impSummary').textContent = `${use.length} file${use.length === 1 ? '' : 's'}, ${fmtBytes(bytes)}` + (drums >= 2 ? ` · ${drums} drum tracks` : '');
+  const over = cloud.on && cloud.limit && $('impDest').value === 'cloud' && cloudUsed() + bytes > cloud.limit;
+  $('impSummary').textContent = `${use.length} file${use.length === 1 ? '' : 's'}, ${fmtBytes(bytes)}` + (drums >= 2 ? ` · ${drums} drum tracks` : '') +
+    (over ? ` · too big for the ${fmtBytes(cloud.limit)} cloud library (${fmtBytes(cloud.limit - cloudUsed())} left). Untick some stems or save to this browser.` : '');
+  $('impGo').disabled = !use.length || !!over;
   $('impBusRow').hidden = drums < 2;
 }
 async function runImport() {
@@ -1494,6 +1517,15 @@ $('folderIn').onchange = e => {
   startImport(async () => { const c = []; for (const f of files) await candsFromFile(f, (f.webkitRelativePath || '').split('/')[0] || null, c); return c; });
 };
 $('impCancel').onclick = () => { $('importModal').hidden = true; pendingCands = []; };
+$('impDest').onchange = () => impSummary();
+async function doLogin() {
+  try { await cloudLogin($('loginPw').value); $('loginPw').value = ''; $('libStatus').textContent = cloud.on ? 'Signed in.' : cloud.status; }
+  catch (e) { $('libStatus').textContent = e.message; }
+  renderLibrary(); renderSourceSel();
+}
+$('loginBtn').onclick = doLogin;
+$('loginPw').onkeydown = e => { if (e.key === 'Enter') doLogin(); };
+$('logoutBtn').onclick = async () => { await cloudLogout(); renderLibrary(); renderSourceSel(); };
 $('impGo').onclick = () => runImport();
 $('impAll').onchange = e => { pendingCands.forEach(c => c.use = e.target.checked); $('impBody').querySelectorAll('.use').forEach(x => x.checked = e.target.checked); impSummary(); };
 // Avoid the browser opening a file dropped outside the drop zone

@@ -3,3 +3,4 @@ node_modules/
 .dev.vars
 .DS_Store
 test/.worker-under-test.mjs
+test/.worker-under-test-2.mjs

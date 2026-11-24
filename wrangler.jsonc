@@ -1,5 +1,6 @@
 {
-  // Cloudflare Worker that serves the ear trainer and its private audio library
+  // Cloudflare Worker that serves the ear trainer and its private audio library.
+  // Everything here runs on the free Workers plan: no card needed.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "ear-trainer",
   "main": "src/worker.js",
@@ -9,15 +10,18 @@
     "directory": "./public",
     "binding": "ASSETS"
   },
-  "r2_buckets": [
-    { "binding": "AUDIO", "bucket_name": "ear-trainer-audio" }
+  // Audio library storage: Workers KV, 1 GB on the free plan.
+  // (To use R2 instead, which gives 10 GB but asks for a card to turn on, replace this with
+  //  "r2_buckets": [{ "binding": "AUDIO", "bucket_name": "ear-trainer-audio" }].)
+  "kv_namespaces": [
+    { "binding": "AUDIO_KV", "id": "84ec861fd46846f28bdfa56f4c954aba" }
   ],
+  // Sign-in: set the APP_PASSWORD secret in the dashboard (Worker > Settings > Variables and Secrets).
+  // Never put the password in this file. Keep the vars below empty unless you switch to Cloudflare Access.
+  "keep_vars": true,
   "vars": {
-    // Fill these in after turning on Cloudflare Access for this Worker (see README).
-    // Until both are set, the audio API stays locked and the app works with local files only.
     "ACCESS_TEAM_DOMAIN": "",
     "ACCESS_AUD": "",
-    // Optional extra check on top of the Access policy: comma-separated emails
     "ALLOWED_EMAILS": ""
   }
 }
