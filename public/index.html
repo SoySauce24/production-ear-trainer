@@ -1,0 +1,1540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ear Trainer: Compression</title>
+<style>
+  :root {
+    --bg: #14161b; --card: #1e222a; --card2: #262b35; --line: #333a47;
+    --text: #e8ebf0; --muted: #9aa3b2; --accent: #7cb2ff;
+    --a: #6aa9ff; --b: #ffb35c; --dry: #b9c0cc; --ok: #4cc38a; --bad: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0 12px 0 0; font-weight: 650; }
+  nav { display: flex; gap: 4px; }
+  nav button { background: none; border: 0; color: var(--muted); padding: 8px 12px; border-radius: 8px; cursor: pointer; font: inherit; }
+  nav button.active { background: var(--card2); color: var(--text); }
+  .spacer { flex: 1; }
+  .today { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+  .today .bar { width: 120px; height: 6px; background: var(--card2); border-radius: 3px; overflow: hidden; }
+  .today .bar div { height: 100%; background: var(--ok); width: 0; }
+  select, input[type=number] { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; }
+  button.btn { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; }
+  button.btn:hover:not(:disabled) { border-color: var(--accent); }
+  button.btn:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--accent); color: #0d1320; border-color: var(--accent); font-weight: 600; }
+  main { padding: 20px; max-width: 1200px; margin: 0 auto; }
+  section[hidden], [hidden] { display: none !important; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  .train-grid { display: grid; grid-template-columns: 280px 1fr; gap: 20px; align-items: start; }
+  .ladder { display: flex; flex-direction: column; gap: 8px; }
+  .step { padding: 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); cursor: pointer; }
+  .step.active { border-color: var(--accent); background: var(--card2); }
+  .step.locked { opacity: .45; cursor: not-allowed; }
+  .step .t { font-weight: 600; }
+  .step .s { color: var(--muted); font-size: 13px; }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  h2 { margin: 0; font-size: 20px; }
+  .badge { background: var(--card2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 13px; color: var(--muted); }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .question { font-size: 18px; margin: 16px 0 12px; font-weight: 600; }
+  .listen { display: flex; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+  .lbtn { min-width: 110px; padding: 14px 18px; font-size: 16px; border-radius: 10px; border: 2px solid var(--line); background: var(--card2); color: var(--text); cursor: pointer; font-weight: 600; }
+  .lbtn.on[data-k=A] { border-color: var(--a); box-shadow: 0 0 0 3px #6aa9ff33; }
+  .lbtn.on[data-k=B] { border-color: var(--b); box-shadow: 0 0 0 3px #ffb35c33; }
+  .lbtn.on[data-k=D] { border-color: var(--dry); }
+  .lbtn:disabled { opacity: .35; cursor: default; }
+  .lbtn .sub { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+  #playBtn { min-width: 110px; }
+  canvas#meter { width: 100%; height: 150px; background: #171a20; border-radius: 10px; border: 1px solid var(--line); display: block; margin: 8px 0; }
+  .answer { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+  .answer .btn { padding: 12px 22px; font-size: 16px; }
+  #feedback { margin-top: 14px; padding: 14px; border-radius: 10px; background: var(--card2); border-left: 4px solid var(--muted); }
+  #feedback.ok { border-left-color: var(--ok); }
+  #feedback.bad { border-left-color: var(--bad); }
+  #feedback .head { font-weight: 700; font-size: 17px; margin-bottom: 6px; }
+  #feedback table { border-collapse: collapse; margin: 8px 0; font-size: 13.5px; }
+  #feedback td, #feedback th { padding: 4px 12px 4px 0; text-align: left; }
+  .tagA { color: var(--a); font-weight: 700; } .tagB { color: var(--b); font-weight: 700; }
+  .keys { margin-top: 14px; font-size: 12.5px; color: var(--muted); }
+  kbd { background: var(--card2); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 12px; }
+  .runbox { margin-top: 14px; padding: 14px; border-radius: 10px; background: #1b2a22; border: 1px solid #2c5a41; }
+  .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
+  .skillcard .big { font-size: 26px; font-weight: 700; }
+  .skillcard.focus { border-color: var(--b); }
+  .pbar { height: 6px; background: var(--card2); border-radius: 3px; overflow: hidden; margin: 8px 0; }
+  .pbar div { height: 100%; background: var(--accent); }
+  .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 28px; text-align: center; color: var(--muted); margin-bottom: 16px; }
+  .drop.over { border-color: var(--accent); color: var(--text); }
+  table.lib { width: 100%; border-collapse: collapse; }
+  table.lib td, table.lib th { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; font-size: 14px; }
+  .setting { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .setting label { min-width: 220px; }
+  .modal { position: fixed; inset: 0; background: #000a; display: flex; align-items: center; justify-content: center; z-index: 10; }
+  .modal[hidden] { display: none; }
+  .modal .card { max-width: 520px; }
+  a { color: var(--accent); }
+  .pick { color: var(--accent); cursor: pointer; text-decoration: underline; }
+  tr.grp td { background: var(--card2); }
+  .status { font-size: 13px; color: var(--muted); min-height: 18px; }
+  @media (max-width: 860px) { .train-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ear Trainer</h1>
+  <nav>
+    <button data-tab="train" class="active">Train</button>
+    <button data-tab="progress">Progress</button>
+    <button data-tab="library">Library</button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+  <div class="spacer"></div>
+  <div class="today" title="Time spent answering questions today">
+    Today <span id="todayMin">0</span> / 30 min <div class="bar"><div id="todayBar"></div></div>
+  </div>
+  <label class="small muted">Listening on
+    <select id="profileSel">
+      <option value="headphones">Headphones</option>
+      <option value="monitors">Monitors</option>
+    </select>
+  </label>
+  <button class="btn" id="calibBtn">Set volume</button>
+</header>
+
+<main>
+<!-- TRAIN -->
+<section id="tab-train">
+  <div class="train-grid">
+    <div>
+      <div class="muted small" style="margin-bottom:8px">Compression ladder</div>
+      <div class="ladder" id="ladder"></div>
+      <div class="muted small" style="margin-top:12px">Each step unlocks once the step before it has a measured threshold. Lower thresholds mean sharper ears.</div>
+    </div>
+    <div class="card">
+      <div class="row">
+        <h2 id="skillTitle">Compressed or not</h2>
+        <span class="badge" id="levelBadge"></span>
+        <div class="spacer"></div>
+        <label class="small muted">Audio
+          <select id="sourceSel"></select>
+        </label>
+      </div>
+      <div class="muted small" id="skillDesc" style="margin-top:6px"></div>
+      <div class="muted small" id="runMeta" style="margin-top:6px"></div>
+      <div class="question" id="questionText">Press Start to begin.</div>
+      <div class="listen">
+        <button class="btn primary" id="playBtn">▶ Play</button>
+        <button class="lbtn" data-k="A" id="lA">A<span class="sub">key 1</span></button>
+        <button class="lbtn" data-k="B" id="lB">B<span class="sub">key 2</span></button>
+        <button class="lbtn" data-k="D" id="lD">Dry<span class="sub">key 3</span></button>
+      </div>
+      <canvas id="meter" width="1000" height="150"></canvas>
+      <div class="answer" id="answerRow">
+        <span class="muted">Your answer:</span>
+        <button class="btn" id="ansA">A</button>
+        <button class="btn" id="ansB">B</button>
+        <div class="spacer"></div>
+        <button class="btn" id="skipBtn" title="New audio clip, no score">New clip</button>
+        <button class="btn primary" id="nextBtn">Start</button>
+      </div>
+      <div class="status" id="status"></div>
+      <div id="feedback" hidden></div>
+      <div id="runDone" class="runbox" hidden></div>
+      <div class="keys"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> switch A / B / Dry while playing · <kbd>Space</kbd> play or stop · <kbd>Enter</kbd> answer with the version you are hearing, then go to the next question. Loudness is matched, so trust tone and movement, not volume.</div>
+    </div>
+  </div>
+</section>
+
+<!-- PROGRESS -->
+<section id="tab-progress" hidden>
+  <div class="row" style="margin-bottom:14px"><h2>Your thresholds</h2><span class="badge" id="progProfile"></span></div>
+  <p class="muted small">Each finished run measures the smallest change you can reliably hear. Lower is better. The chart shows every run, oldest on the left.</p>
+  <div class="grid-cards" id="progCards"></div>
+</section>
+
+<!-- LIBRARY -->
+<section id="tab-library" hidden>
+  <h2 style="margin-bottom:12px">Audio library</h2>
+  <div class="drop" id="drop">
+    Drop songs, stems, a folder of stems, or a Cambridge-MT <b>ZIP</b> here, or <label class="pick">choose files<input type="file" id="fileIn" multiple accept="audio/*,.wav,.aif,.aiff,.flac,.mp3,.m4a,.ogg,.zip" hidden></label> or <label class="pick">choose a folder<input type="file" id="folderIn" webkitdirectory multiple hidden></label>.
+    <div class="small" style="margin-top:8px">ZIPs are unpacked in the browser. You pick which stems to keep and their types before anything is saved.</div>
+  </div>
+  <div class="status" id="libStatus"></div>
+  <div class="small muted" id="cloudStatus"></div>
+  <div class="small muted" id="libStorage" style="margin-bottom:10px"></div>
+  <details class="card" style="margin-bottom:16px">
+    <summary style="cursor:pointer;font-weight:600">Recommended Cambridge-MT sessions</summary>
+    <p class="small muted">On the <a href="https://cambridge-mt.com/ms/mtk/" target="_blank" rel="noopener">Mixing Secrets library</a>, search the page for the artist name and download the Multitrack ZIP, or the smaller Edited Excerpt to start. Then drop the ZIP here. The library allows non-profit educational use, so keep these for your own practice. The "good for" notes go by genre, so check the stems once they are in.</p>
+    <table class="lib">
+      <thead><tr><th>Artist</th><th>Style</th><th>Download size</th><th>Good for</th></tr></thead>
+      <tbody>
+        <tr><td>Nervbloc</td><td>Drum &amp; bass</td><td>Edited 43 MB · full 435 MB</td><td>Attack on a drum bus, fast release</td></tr>
+        <tr><td>Adam Buckley</td><td>Pop punk</td><td>Edited 94 MB · full 517 MB</td><td>Rock kit attack, loud vocals</td></tr>
+        <tr><td>Moosmusic</td><td>Indie pop/rock</td><td>Edited 29 MB · full 220 MB</td><td>A small first session for every drill</td></tr>
+        <tr><td>Signe Jakobsen</td><td>Rock singer-songwriter</td><td>Edited 79 MB · full 266 MB</td><td>Vocal release and ratio</td></tr>
+        <tr><td>Karl Hungus</td><td>Trap &amp; future bass</td><td>Edited 61 MB · full 328 MB</td><td>808 and bass release, hard limiting</td></tr>
+        <tr><td>Timo Carlier</td><td>Acoustic singer-songwriter</td><td>Edited 24 MB · full 170 MB</td><td>Gentle vocal compression, ratio</td></tr>
+        <tr><td>Lorenzo Price</td><td>Cool jazz fusion</td><td>Edited 49 MB · full 378 MB</td><td>Dynamic acoustic drums and bass</td></tr>
+        <tr><td>Blue Lit Moon</td><td>Intimate acoustic alt rock</td><td>Edited 34 MB · full 218 MB</td><td>Quiet, dynamic material: small amounts of gain reduction</td></tr>
+        <tr><td>Ikebe Shakedown</td><td>Funk</td><td>Full 550 MB</td><td>Punchy drums and bass for attack</td></tr>
+      </tbody>
+    </table>
+  </details>
+  <table class="lib">
+    <thead><tr><th>Use</th><th>Name</th><th>Type</th><th>Length</th><th></th></tr></thead>
+    <tbody id="libBody"></tbody>
+  </table>
+</section>
+
+<!-- SETTINGS -->
+<section id="tab-settings" hidden>
+  <h2 style="margin-bottom:12px">Settings</h2>
+  <div class="card">
+    <div class="setting"><label for="loopSec">Clip length for your files (seconds)</label><input type="number" id="loopSec" min="3" max="12" step="1"></div>
+    <div class="setting"><label for="autoPlay">Keep playing into the next question</label><input type="checkbox" id="autoPlay"></div>
+    <div class="setting"><label for="unlockAll">Unlock every step now</label><input type="checkbox" id="unlockAll"></div>
+    <div class="setting"><label>Playback loudness</label><span class="muted small">Every version is matched to -20 LUFS (BS.1770 K-weighted) before you hear it.</span></div>
+    <div class="setting"><label>Progress backup</label><button class="btn" id="exportBtn">Export</button><label class="btn" style="min-width:0">Import<input type="file" id="importIn" accept=".json,application/json" hidden></label></div>
+    <div class="setting"><label>Reset</label><button class="btn" id="resetBtn">Reset progress for this listening setup</button></div>
+  </div>
+</section>
+</main>
+
+<div class="modal" id="importModal" hidden>
+  <div class="card" style="max-width:780px;width:95%;max-height:88vh;overflow:auto">
+    <h2>Import audio</h2>
+    <p class="small muted">Untick anything you don't want, and check each type. The attack drill uses drums, the release drill uses bass and vocals, and the other drills use everything.</p>
+    <div class="setting" id="impDestRow"><label for="impDest">Save to</label><select id="impDest"><option value="cloud">My private cloud library (every device)</option><option value="local">This browser only</option></select></div>
+    <div class="setting" id="impSessionRow"><label for="impSession">Group these as a session (optional)</label><input id="impSession" placeholder="e.g. Moosmusic" style="background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:inherit"></div>
+    <div class="setting" id="impBusRow"><label for="impBus">Make a drum bus</label><input type="checkbox" id="impBus" checked><span class="small muted">Sums all the drum tracks of a session into one source, the way you'd compress a drum bus.</span></div>
+    <table class="lib"><thead><tr><th><input type="checkbox" id="impAll" checked title="All"></th><th>File</th><th>Type</th><th>Size</th></tr></thead><tbody id="impBody"></tbody></table>
+    <div class="row" style="margin-top:12px"><span id="impSummary" class="muted small"></span><div class="spacer"></div><button class="btn" id="impCancel">Cancel</button><button class="btn primary" id="impGo">Import</button></div>
+  </div>
+</div>
+
+<div class="modal" id="calibModal" hidden>
+  <div class="card">
+    <h2>Set your listening volume</h2>
+    <p>Play the reference noise. It is at the same loudness as every training clip. Set your computer or interface volume so it sounds comfortable, about the level of a normal conversation, then leave that volume alone for every session.</p>
+    <p class="muted small">Keeping the volume fixed means your scores stay comparable from day to day. Your scores are kept separately for headphones and monitors.</p>
+    <div class="row"><button class="btn" id="calibPlay">▶ Play reference</button><div class="spacer"></div><button class="btn primary" id="calibDone">Done</button></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* =====================================================================
+   Utilities
+   ===================================================================== */
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const dbToLin = (db) => Math.pow(10, db / 20);
+const linToDb = (x) => 20 * Math.log10(Math.max(x, 1e-12));
+const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
+const geomean = (a) => Math.exp(mean(a.map(Math.log)));
+const todayKey = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function fmtNum(v) { return v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2).replace(/0$/, '') : v.toFixed(2); }
+
+/* =====================================================================
+   DSP: filters, loudness, compressor
+   ===================================================================== */
+function biquadCoeffs(type, f, q, sr) {
+  const w = 2 * Math.PI * f / sr, cs = Math.cos(w), sn = Math.sin(w), al = sn / (2 * q);
+  let b0, b1, b2, a0, a1, a2;
+  if (type === 'lp') { b0 = (1 - cs) / 2; b1 = 1 - cs; b2 = (1 - cs) / 2; }
+  else if (type === 'hp') { b0 = (1 + cs) / 2; b1 = -(1 + cs); b2 = (1 + cs) / 2; }
+  else { b0 = al; b1 = 0; b2 = -al; } // band-pass, 0 dB peak
+  a0 = 1 + al; a1 = -2 * cs; a2 = 1 - al;
+  return { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: a1 / a0, a2: a2 / a0 };
+}
+function biquadRun(x, c, out = x) {
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < x.length; i++) {
+    const xi = x[i];
+    const y = c.b0 * xi + c.b1 * x1 + c.b2 * x2 - c.a1 * y1 - c.a2 * y2;
+    x2 = x1; x1 = xi; y2 = y1; y1 = y; out[i] = y;
+  }
+  return out;
+}
+// ITU-R BS.1770 K-weighting, coefficients derived for any sample rate (as in libebur128)
+function kCoeffs(sr) {
+  let f0 = 1681.974450955533, G = 3.999843853973347, Q = 0.7071752369554196;
+  let K = Math.tan(Math.PI * f0 / sr);
+  const Vh = Math.pow(10, G / 20), Vb = Math.pow(Vh, 0.4996667741545416);
+  let a0 = 1 + K / Q + K * K;
+  const s1 = { b0: (Vh + Vb * K / Q + K * K) / a0, b1: 2 * (K * K - Vh) / a0, b2: (Vh - Vb * K / Q + K * K) / a0, a1: 2 * (K * K - 1) / a0, a2: (1 - K / Q + K * K) / a0 };
+  f0 = 38.13547087602444; Q = 0.5003270373238773; K = Math.tan(Math.PI * f0 / sr);
+  a0 = 1 + K / Q + K * K;
+  const s2 = { b0: 1, b1: -2, b2: 1, a1: 2 * (K * K - 1) / a0, a2: (1 - K / Q + K * K) / a0 };
+  return [s1, s2];
+}
+function lufs(chs, sr) {
+  const [s1, s2] = kCoeffs(sr);
+  let sum = 0;
+  for (const ch of chs) {
+    const t = biquadRun(ch, s1, new Float32Array(ch.length));
+    biquadRun(t, s2);
+    let ms = 0;
+    for (let i = 0; i < t.length; i++) ms += t[i] * t[i];
+    sum += ms / t.length;
+  }
+  return -0.691 + 10 * Math.log10(sum + 1e-20);
+}
+function peakOf(chs) { let m = 0; for (const ch of chs) for (let i = 0; i < ch.length; i++) { const a = Math.abs(ch[i]); if (a > m) m = a; } return m; }
+
+// Stereo-linked peak sidechain in dBFS
+function sidechain(chs) {
+  const n = chs[0].length, sc = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let m = 0;
+    for (const ch of chs) { const a = Math.abs(ch[i]); if (a > m) m = a; }
+    sc[i] = m > 1e-6 ? 20 * Math.log10(m) : -120;
+  }
+  return sc;
+}
+// Feed-forward log-domain compressor (soft knee, smooth-branching attack/release).
+// Returns the gain reduction in dB (positive numbers) for every sample.
+function grCurve(sc, sr, p, out = new Float32Array(sc.length)) {
+  const T = p.threshold, slope = 1 - 1 / p.ratio, W = Math.max(p.knee ?? 6, 0.01);
+  const aA = Math.exp(-1 / (Math.max(p.attack, 0.01) * 0.001 * sr));
+  const aR = Math.exp(-1 / (Math.max(p.release, 1) * 0.001 * sr));
+  let y = 0;
+  for (let i = 0; i < sc.length; i++) {
+    const d = sc[i] - T;
+    let g;
+    if (2 * d < -W) g = 0;
+    else if (2 * d > W) g = slope * d;
+    else { const e = d + W / 2; g = slope * e * e / (2 * W); }
+    y = g > y ? aA * y + (1 - aA) * g : aR * y + (1 - aR) * g;
+    out[i] = y;
+  }
+  return out;
+}
+// "Peak" GR = 99th percentile (what a meter's peaks read); avg = mean over the clip
+function grStats(gr, from = 0) {
+  const bins = new Uint32Array(1201);
+  let sum = 0, n = 0, max = 0;
+  for (let i = from; i < gr.length; i++) {
+    const g = gr[i]; sum += g; n++; if (g > max) max = g;
+    bins[Math.min(1200, Math.round(g * 20))]++;
+  }
+  let cnt = 0, p99 = 0; const target = n * 0.99;
+  for (let b = 0; b <= 1200; b++) { cnt += bins[b]; if (cnt >= target) { p99 = b / 20; break; } }
+  return { peak: p99, avg: sum / Math.max(n, 1), max };
+}
+// Find the threshold that gives the target peak gain reduction
+function findThreshold(sc, sr, p, target, from) {
+  const buf = new Float32Array(sc.length);
+  let lo = -100, hi = 0;
+  for (let it = 0; it < 24; it++) {
+    const mid = (lo + hi) / 2;
+    grCurve(sc, sr, { ...p, threshold: mid }, buf);
+    if (grStats(buf, from).peak > target) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+function applyGR(chs, gr, from) {
+  const n = chs[0].length - from, g = new Float32Array(n);
+  for (let i = 0; i < n; i++) g[i] = Math.pow(10, -gr[i + from] / 20);
+  return chs.map(ch => { const o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = ch[i + from] * g[i]; return o; });
+}
+function downsampleGR(gr, from, sr) {
+  const block = Math.max(1, Math.round(sr / 400)), n = Math.ceil((gr.length - from) / block), out = new Float32Array(n);
+  for (let b = 0; b < n; b++) { let m = 0; const e = Math.min(gr.length, from + (b + 1) * block); for (let i = from + b * block; i < e; i++) if (gr[i] > m) m = gr[i]; out[b] = m; }
+  return out;
+}
+// Render one compressed version of a segment. p.targetGR sets the threshold automatically.
+function renderComp(seg, p) {
+  let T = p.threshold;
+  if (p.targetGR != null) T = findThreshold(seg.sc, seg.sr, p, p.targetGR, seg.pre);
+  const full = { ...p, threshold: T };
+  const gr = grCurve(seg.sc, seg.sr, full);
+  const st = grStats(gr, seg.pre);
+  return { chs: applyGR(seg.chs, gr, seg.pre), gr: downsampleGR(gr, seg.pre, seg.sr), params: full, peakGR: st.peak, avgGR: st.avg };
+}
+function renderDry(seg) {
+  return { chs: seg.chs.map(ch => ch.slice(seg.pre)), gr: null, params: null, peakGR: 0, avgGR: 0 };
+}
+const TARGET_LUFS = -20;
+// Loudness-match every version, then apply one shared gain if anything would clip
+function finalize(versions, sr) {
+  const list = Object.values(versions);
+  for (const v of list) {
+    v.lufsIn = lufs(v.chs, sr);
+    const g = dbToLin(TARGET_LUFS - v.lufsIn);
+    for (const ch of v.chs) for (let i = 0; i < ch.length; i++) ch[i] *= g;
+  }
+  let pk = 0; for (const v of list) pk = Math.max(pk, peakOf(v.chs));
+  const lim = dbToLin(-1);
+  if (pk > lim) { const g = lim / pk; for (const v of list) for (const ch of v.chs) for (let i = 0; i < ch.length; i++) ch[i] *= g; }
+  for (const v of list) {
+    v.lufsOut = lufs(v.chs, sr);
+    const f = Math.round(sr * 0.004);
+    for (const ch of v.chs) { const n = ch.length; for (let i = 0; i < f; i++) { const w = i / f; ch[i] *= w; ch[n - 1 - i] *= w; } }
+  }
+  return versions;
+}
+
+/* =====================================================================
+   Built-in test material (synthesized, loops seamlessly)
+   ===================================================================== */
+function genBuiltins(sr) {
+  const rng = mulberry32(20261124);
+  const bpm = 120, beat = 60 / bpm, step = beat / 4, len = Math.round(beat * 8 * sr);
+  const mk = () => [new Float32Array(len), new Float32Array(len)];
+  const drums = mk(), bass = mk(), keys = mk(), lead = mk();
+  const add = (buf, t, data, gl, gr) => { const s = Math.round(t * sr); for (let i = 0; i < data.length; i++) { const j = (s + i) % len; buf[0][j] += data[i] * gl; buf[1][j] += data[i] * gr; } };
+  const noise = (n) => { const a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = rng() * 2 - 1; return a; };
+
+  const kick = (vel) => {
+    const n = Math.round(0.45 * sr), o = new Float32Array(n); let ph = 0;
+    for (let i = 0; i < n; i++) { const t = i / sr; const f = 45 + 120 * Math.exp(-t * 32); ph += 2 * Math.PI * f / sr; o[i] = (Math.sin(ph) * Math.exp(-t * 7) + (rng() * 2 - 1) * Math.exp(-t * 500) * 0.35) * vel; }
+    return o;
+  };
+  const snare = (vel) => {
+    const n = Math.round(0.35 * sr), nz = noise(n);
+    biquadRun(nz, biquadCoeffs('hp', 1200, 0.7, sr)); biquadRun(nz, biquadCoeffs('lp', 9000, 0.7, sr));
+    const o = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const t = i / sr; o[i] = (Math.sin(2 * Math.PI * 185 * t) * Math.exp(-t * 28) * 0.55 + nz[i] * Math.exp(-t * 15) * 0.9) * vel; }
+    return o;
+  };
+  const hat = (vel, open) => {
+    const n = Math.round((open ? 0.45 : 0.09) * sr), nz = noise(n);
+    biquadRun(nz, biquadCoeffs('hp', 7000, 0.7, sr));
+    for (let i = 0; i < n; i++) nz[i] *= Math.exp(-(i / sr) * (open ? 8 : 65)) * vel;
+    return nz;
+  };
+  // Drums: two bars of 16ths
+  const kicks = [[0, 1], [6, .7], [8, .95], [16, 1], [22, .65], [24, .9], [27, .55]];
+  const snares = [[4, .95], [12, 1], [7, .22], [20, .9], [28, 1], [30, .25], [31, .3]];
+  kicks.forEach(([s, v]) => add(drums, s * step, kick(v), 1, 1));
+  snares.forEach(([s, v]) => add(drums, s * step, snare(v), 0.95, 1));
+  for (let s = 0; s < 32; s += 2) { const open = s === 14 || s === 30; add(drums, s * step, hat((s % 4 ? 0.38 : 0.6) + rng() * 0.12, open), 0.45, 0.7); }
+
+  // Bass: E minor, root moves every half bar, dynamic picking
+  const roots = [41.2, 65.41, 49.0, 73.42];
+  const bpat = [[0, 2, 1, 1], [3, 1, .55, 1], [4, 2, .85, 1], [6, 1, .5, 2]];
+  for (let h = 0; h < 4; h++) for (const [s, l, v, oct] of bpat) {
+    const f = roots[h] * oct, n = Math.round((l * step + 0.04) * sr), o = new Float32Array(n);
+    let ph = 0, y = 0; const noteEnd = l * step;
+    for (let i = 0; i < n; i++) {
+      const t = i / sr; ph = (ph + f / sr) % 1; const saw = 2 * ph - 1;
+      const fc = 180 + 1400 * v * Math.exp(-t * 14), a = 1 - Math.exp(-2 * Math.PI * fc / sr);
+      y += a * (saw - y);
+      const env = Math.min(1, t / 0.003) * (0.7 + 0.3 * Math.exp(-t * 10)) * (t > noteEnd ? Math.exp(-(t - noteEnd) * 120) : 1);
+      o[i] = y * env * v;
+    }
+    add(bass, (h * 8 + s) * step, o, 1, 1);
+  }
+
+  // Keys: offbeat chord stabs
+  const chords = [[164.8, 196, 246.9], [130.8, 164.8, 196], [196, 246.9, 293.7], [146.8, 185, 220]];
+  for (let h = 0; h < 4; h++) for (const s of [2, 5]) {
+    const v = 0.5 + rng() * 0.3, n = Math.round(2.4 * step * sr), side = s === 2 ? [1, 0.55] : [0.55, 1];
+    for (const f of chords[h]) {
+      const o = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const t = i / sr, w = 2 * Math.PI * f * t; o[i] = (Math.sin(w) + 0.3 * Math.sin(2 * w + 0.3) + 0.12 * Math.sin(3 * w)) * Math.min(1, t / 0.005) * Math.exp(-t * 5) * v * 0.33; }
+      add(keys, (h * 8 + s) * step, o, side[0], side[1]);
+    }
+  }
+
+  // Lead: a formant-filtered saw with vibrato and swelling, uneven phrasing (vocal-like dynamics)
+  const mel = [[0, 6, 493.9, .9], [6, 2, 440, .5], [8, 4, 392, .75], [12, 4, 329.6, .45], [16, 4, 392, .6], [20, 4, 440, 1], [24, 6, 493.9, .7], [30, 2, 587.3, .4]];
+  for (const [s, l, f, v] of mel) {
+    const dur = l * step, n = Math.round((dur + 0.08) * sr), raw = new Float32Array(n);
+    let ph = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / sr, vib = 1 + 0.006 * Math.sin(2 * Math.PI * 5.5 * t) * Math.min(1, t / 0.3);
+      ph = (ph + f * vib / sr) % 1; raw[i] = 2 * ph - 1;
+    }
+    const o = new Float32Array(n);
+    for (const [ff, q, g] of [[750, 6, 1], [1150, 7, .7], [2600, 9, .35]]) {
+      const b = biquadRun(raw, biquadCoeffs('bp', ff, q, sr), new Float32Array(n));
+      for (let i = 0; i < n; i++) o[i] += b[i] * g;
+    }
+    for (let i = 0; i < n; i++) {
+      const t = i / sr;
+      const swell = 0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, t / dur));
+      const env = Math.min(1, t / 0.04) * swell * (t > dur ? Math.exp(-(t - dur) * 60) : 1);
+      o[i] *= env * v * 1.6;
+    }
+    add(lead, s * step, o, 0.85, 0.65);
+  }
+
+  const mix = mk();
+  for (let c = 0; c < 2; c++) for (let i = 0; i < len; i++) mix[c][i] = drums[c][i] + bass[c][i] * 0.75 + keys[c][i] * 0.45 + lead[c][i] * 0.55;
+  const norm = (chs) => { const g = 0.9 / peakOf(chs); for (const ch of chs) for (let i = 0; i < ch.length; i++) ch[i] *= g; return chs; };
+  return [
+    { id: 'b-drums', name: 'Built-in: drum loop', type: 'drums', builtin: true, chs: norm(drums) },
+    { id: 'b-bass', name: 'Built-in: bass line', type: 'bass', builtin: true, chs: norm(bass) },
+    { id: 'b-lead', name: 'Built-in: lead (vocal-like)', type: 'vocal', builtin: true, chs: norm(lead) },
+    { id: 'b-mix', name: 'Built-in: full mix', type: 'mix', builtin: true, chs: norm(mix) },
+  ];
+}
+function genPinkNoise(sr, seconds) {
+  const rng = mulberry32(99), n = Math.round(sr * seconds), o = new Float32Array(n);
+  let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+  for (let i = 0; i < n; i++) {
+    const w = rng() * 2 - 1;
+    b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.96900 * b2 + w * 0.1538520;
+    b3 = 0.86650 * b3 + w * 0.3104856; b4 = 0.55000 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.0168980;
+    o[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926;
+  }
+  return [o, o.slice()];
+}
+
+/* =====================================================================
+   Storage: progress in localStorage, audio files in IndexedDB
+   ===================================================================== */
+const STORE_KEY = 'earTrainer.v1';
+function defaultStore() {
+  return {
+    version: 1,
+    settings: { profile: 'headphones', loopSeconds: 5, autoPlay: true, unlockAll: false, builtinEnabled: {}, sourceId: 'auto', currentSkill: 'c1' },
+    calibrated: {},
+    profiles: { headphones: { skills: {} }, monitors: { skills: {} } },
+    daily: {}, lastActive: 0,
+  };
+}
+let store;
+try { store = JSON.parse(localStorage.getItem(STORE_KEY)) || defaultStore(); } catch (e) { store = defaultStore(); }
+store = Object.assign(defaultStore(), store);
+store.settings = Object.assign(defaultStore().settings, store.settings);
+function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) { console.warn('save failed', e); } }
+function prof() { return store.profiles[store.settings.profile] ||= { skills: {} }; }
+function skState(id) { return prof().skills[id] ||= { run: null, runs: [], total: 0, correct: 0 }; }
+
+const idb = {
+  db: null,
+  open() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('earTrainer', 1);
+      r.onupgradeneeded = () => { r.result.createObjectStore('meta', { keyPath: 'id' }); r.result.createObjectStore('blobs'); };
+      r.onsuccess = () => { this.db = r.result; res(); };
+      r.onerror = () => rej(r.error);
+    });
+  },
+  tx(storeName, mode, fn) {
+    return new Promise((res, rej) => {
+      const t = this.db.transaction(storeName, mode); const s = t.objectStore(storeName);
+      const r = fn(s); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error);
+    });
+  },
+  allMeta() { return this.tx('meta', 'readonly', s => s.getAll()); },
+  putMeta(m) { return this.tx('meta', 'readwrite', s => s.put(m)); },
+  putBlob(id, b) { return this.tx('blobs', 'readwrite', s => s.put(b, id)); },
+  getBlob(id) { return this.tx('blobs', 'readonly', s => s.get(id)); },
+  del(id) { return Promise.all([this.tx('meta', 'readwrite', s => s.delete(id)), this.tx('blobs', 'readwrite', s => s.delete(id))]); },
+};
+
+/* =====================================================================
+   Audio engine: synced A/B/Dry playback with click-free switching
+   ===================================================================== */
+const ctx = new (window.AudioContext || window.webkitAudioContext)();
+const SR = ctx.sampleRate;
+const Player = {
+  master: null, nodes: [], buffers: {}, current: 'A', playing: false, t0: 0, dur: 0, onChange: null,
+  init() { this.master = ctx.createGain(); this.master.connect(ctx.destination); },
+  load(versions) {
+    const was = this.playing;
+    this.stop(true);
+    this.buffers = {};
+    for (const [k, v] of Object.entries(versions)) {
+      const b = ctx.createBuffer(2, v.chs[0].length, SR);
+      b.copyToChannel(v.chs[0], 0); b.copyToChannel(v.chs[1] || v.chs[0], 1);
+      this.buffers[k] = b; this.dur = b.duration;
+    }
+    if (!this.buffers[this.current]) this.current = 'A';
+    if (was) this.play();
+  },
+  play() {
+    if (!Object.keys(this.buffers).length) return;
+    ctx.resume();
+    this.stop(true);
+    this.t0 = ctx.currentTime + 0.06;
+    for (const [k, b] of Object.entries(this.buffers)) {
+      const src = ctx.createBufferSource(); src.buffer = b; src.loop = true;
+      const g = ctx.createGain(); g.gain.value = k === this.current ? 1 : 0;
+      src.connect(g).connect(this.master); src.start(this.t0);
+      this.nodes.push({ k, src, g });
+    }
+    this.playing = true; this.onChange && this.onChange();
+  },
+  stop(silent) {
+    for (const n of this.nodes) { try { n.src.stop(); } catch (e) { } n.src.disconnect(); n.g.disconnect(); }
+    this.nodes = []; this.playing = false; if (!silent) this.onChange && this.onChange();
+  },
+  select(k) {
+    if (!this.buffers[k]) return;
+    this.current = k;
+    const now = ctx.currentTime;
+    for (const n of this.nodes) { n.g.gain.cancelScheduledValues(now); n.g.gain.setTargetAtTime(n.k === k ? 1 : 0, now, 0.005); }
+    this.onChange && this.onChange();
+  },
+  pos() { if (!this.playing) return null; const t = ctx.currentTime - this.t0; if (t < 0) return 0; return t % this.dur; },
+};
+Player.init();
+
+/* =====================================================================
+   Library: built-ins plus user files.
+   WAV files are read straight from disk storage a clip at a time, so long
+   songs and big multitrack sessions never have to be decoded in full.
+   Other formats (MP3, FLAC, AIFF, M4A) are decoded on demand with a small cache.
+   ===================================================================== */
+let builtins = [];
+let userMeta = [];
+const decodeCache = new Map();
+const blobCache = new Map();
+const ENV_WIN = 0.25; // seconds per loudness-envelope window
+const AUDIO_RE = /\.(wav|wave|aiff?|flac|mp3|m4a|ogg|opus)$/i;
+
+function allSources() { return [...builtins, ...userMeta]; }
+function isEnabled(s) { return s.builtin ? store.settings.builtinEnabled[s.id] !== false : s.enabled !== false; }
+function newId(p = 'u') { return p + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+function nameTokens(name) {
+  const t = name.replace(/\.[a-z0-9]+$/i, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  return [...new Set([...t, ...t.map(x => x.replace(/(?<=[a-z])\d+$/, ''))])]; // "Tom2" also counts as "tom"
+}
+const DRUM_T = new Set(['kick', 'kik', 'kck', 'bd', 'snare', 'snr', 'sn', 'sd', 'hat', 'hats', 'hh', 'hihat', 'tom', 'toms', 'ft', 'oh', 'ovh', 'ohs', 'overhead', 'overheads', 'room', 'rooms', 'kit', 'drum', 'drums', 'cymbal', 'cymbals', 'ride', 'crash', 'perc', 'percussion', 'clap', 'claps', 'shaker', 'tamb', 'tambourine', 'cowbell', 'conga', 'congas', 'bongo', 'bongos', 'trash']);
+const BASS_T = new Set(['bass', 'sub', 'subbass', '808']);
+const VOX_T = new Set(['vox', 'vocal', 'vocals', 'voc', 'vocs', 'voice', 'bv', 'bvs', 'bgv', 'bgvs', 'backing', 'harmony', 'harmonies', 'choir', 'adlib', 'adlibs', 'leadvox', 'rap']);
+function guessType(name, inSession) {
+  const t = nameTokens(name), joined = t.join('');
+  const has = (set) => t.some(x => set.has(x));
+  if (/mix|master|preview|rough/.test(joined)) return 'mix';
+  if (has(BASS_T) && !/drum|kick/.test(joined)) return 'bass';
+  if (has(VOX_T) || /vox|vocal/.test(joined)) return 'vocal';
+  if (has(DRUM_T) || /drum|kick|snare|overhead|hihat/.test(joined)) return 'drums';
+  return inSession ? 'other' : 'mix';
+}
+
+/* ---------- WAV reading ---------- */
+async function parseWav(blob) {
+  const rd = async (off, n) => new DataView(await blob.slice(off, off + n).arrayBuffer());
+  const h = await rd(0, 12);
+  if (h.byteLength < 12) return null;
+  const riff = String.fromCharCode(h.getUint8(0), h.getUint8(1), h.getUint8(2), h.getUint8(3));
+  const wave = String.fromCharCode(h.getUint8(8), h.getUint8(9), h.getUint8(10), h.getUint8(11));
+  if ((riff !== 'RIFF' && riff !== 'RF64') || wave !== 'WAVE') return null;
+  let off = 12, fmt = null, info = null;
+  while (off + 8 <= blob.size) {
+    const c = await rd(off, 8);
+    const id = String.fromCharCode(c.getUint8(0), c.getUint8(1), c.getUint8(2), c.getUint8(3));
+    let size = c.getUint32(4, true);
+    if (id === 'fmt ') {
+      const f = await rd(off + 8, Math.min(size, 40));
+      fmt = { tag: f.getUint16(0, true), ch: f.getUint16(2, true), sr: f.getUint32(4, true), bits: f.getUint16(14, true) };
+      if (fmt.tag === 0xFFFE && size >= 26) fmt.tag = f.getUint16(24, true);
+    } else if (id === 'data') {
+      if (!fmt) return null;
+      if (riff === 'RF64' || size === 0xFFFFFFFF || off + 8 + size > blob.size) size = blob.size - off - 8;
+      info = { ...fmt, dataOffset: off + 8, dataSize: size };
+      break;
+    }
+    off += 8 + size + (size & 1);
+  }
+  if (!info) return null;
+  const okFmt = (info.tag === 1 && [8, 16, 24, 32].includes(info.bits)) || (info.tag === 3 && [32, 64].includes(info.bits));
+  if (!okFmt || !info.ch) return null;
+  info.bpf = info.ch * info.bits / 8;
+  info.frames = Math.floor(info.dataSize / info.bpf);
+  return info;
+}
+function pcmToFloat(buf, h, nFrames) {
+  const outCh = Math.min(h.ch, 2), out = [], u8 = new Uint8Array(buf), dv = new DataView(buf), bps = h.bits / 8;
+  for (let c = 0; c < outCh; c++) out.push(new Float32Array(nFrames));
+  for (let c = 0; c < outCh; c++) {
+    const o = out[c];
+    let p = c * bps;
+    if (h.tag === 3 && h.bits === 32) for (let i = 0; i < nFrames; i++, p += h.bpf) o[i] = dv.getFloat32(p, true);
+    else if (h.tag === 3) for (let i = 0; i < nFrames; i++, p += h.bpf) o[i] = dv.getFloat64(p, true);
+    else if (h.bits === 16) for (let i = 0; i < nFrames; i++, p += h.bpf) o[i] = dv.getInt16(p, true) / 32768;
+    else if (h.bits === 24) for (let i = 0; i < nFrames; i++, p += h.bpf) o[i] = ((u8[p] | (u8[p + 1] << 8) | (u8[p + 2] << 16)) << 8 >> 8) / 8388608;
+    else if (h.bits === 32) for (let i = 0; i < nFrames; i++, p += h.bpf) o[i] = dv.getInt32(p, true) / 2147483648;
+    else for (let i = 0; i < nFrames; i++, p += h.bpf) o[i] = (u8[p] - 128) / 128;
+  }
+  if (outCh === 1) out.push(out[0]);
+  return out;
+}
+async function resampleTo(chs, fromSr) {
+  if (fromSr === SR || !chs[0].length) return chs;
+  const n = chs[0].length, outN = Math.max(1, Math.round(n * SR / fromSr));
+  const oc = new OfflineAudioContext(2, outN, SR);
+  const b = oc.createBuffer(2, n, fromSr); b.copyToChannel(chs[0], 0); b.copyToChannel(chs[1], 1);
+  const s = oc.createBufferSource(); s.buffer = b; s.connect(oc.destination); s.start();
+  const r = await oc.startRendering();
+  return [r.getChannelData(0), r.getChannelData(1)];
+}
+async function localBlob(id) {
+  if (blobCache.has(id)) return blobCache.get(id);
+  const b = await idb.getBlob(id);
+  if (!b) throw new Error('File missing from this browser\'s storage');
+  blobCache.set(id, b); if (blobCache.size > 64) blobCache.delete(blobCache.keys().next().value);
+  return b;
+}
+// Read a byte range of a stored file: from this browser's storage, or from the cloud bucket with an HTTP Range request
+async function readBytes(src, start, end) {
+  if (end <= start) return new ArrayBuffer(0);
+  if (src.cloud) {
+    const r = await fetch(apiUrl('audio/' + src.key), { headers: { Range: `bytes=${start}-${end - 1}` } });
+    if (!r.ok) throw new Error(`Cloud read failed (${r.status}) for ${src.name}`);
+    const ab = await r.arrayBuffer();
+    return r.status === 206 ? ab : ab.slice(start, end);
+  }
+  return (await localBlob(src.id)).slice(start, end).arrayBuffer();
+}
+async function wholeBlob(src) {
+  if (src.cloud) { const r = await fetch(apiUrl('audio/' + src.key)); if (!r.ok) throw new Error(`Cloud read failed (${r.status}) for ${src.name}`); return r.blob(); }
+  return localBlob(src.id);
+}
+async function readWavSeconds(src, h, startSec, lenSec) {
+  const s = clamp(Math.floor(startSec * h.sr), 0, h.frames), n = Math.max(0, Math.min(Math.ceil(lenSec * h.sr), h.frames - s));
+  const buf = await readBytes(src, h.dataOffset + s * h.bpf, h.dataOffset + (s + n) * h.bpf);
+  return resampleTo(pcmToFloat(buf, h, n), h.sr);
+}
+// One pass over the file: loudness per 0.25 s window, so clips can avoid silence later
+async function wavEnvelope(blob, h) {
+  const win = Math.max(1, Math.round(h.sr * ENV_WIN)), nWin = Math.ceil(h.frames / win), env = new Array(nWin);
+  const chunkFrames = win * 64;
+  for (let s = 0; s < h.frames; s += chunkFrames) {
+    const n = Math.min(chunkFrames, h.frames - s);
+    const buf = await blob.slice(h.dataOffset + s * h.bpf, h.dataOffset + (s + n) * h.bpf).arrayBuffer();
+    const [L, R] = pcmToFloat(buf, h, n);
+    for (let w0 = 0; w0 < n; w0 += win) {
+      let sum = 0; const e = Math.min(n, w0 + win);
+      for (let i = w0; i < e; i++) { const a = Math.max(Math.abs(L[i]), Math.abs(R[i])); sum += a * a; }
+      env[(s + w0) / win] = +(10 * Math.log10(sum / (e - w0) + 1e-12)).toFixed(1);
+    }
+  }
+  return env;
+}
+function chsEnvelope(chs) {
+  const win = Math.round(SR * ENV_WIN), n = chs[0].length, env = [];
+  for (let w0 = 0; w0 < n; w0 += win) {
+    let sum = 0; const e = Math.min(n, w0 + win);
+    for (let i = w0; i < e; i++) { const a = Math.max(Math.abs(chs[0][i]), Math.abs(chs[1][i])); sum += a * a; }
+    env.push(+(10 * Math.log10(sum / (e - w0) + 1e-12)).toFixed(1));
+  }
+  return env;
+}
+async function decodeFull(src) {
+  if (decodeCache.has(src.id)) { const a = decodeCache.get(src.id); decodeCache.delete(src.id); decodeCache.set(src.id, a); return a; }
+  const blob = await wholeBlob(src);
+  const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+  const L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
+  const a = [L, R];
+  decodeCache.set(src.id, a);
+  while (decodeCache.size > 2) decodeCache.delete(decodeCache.keys().next().value);
+  return a;
+}
+// Analyse a stored file (duration, envelope, WAV header). Older library entries get this on first use.
+async function analyse(meta, blob) {
+  blob = blob || await wholeBlob(meta);
+  const h = /\.(wav|wave)$/i.test(meta.name) || (blob.type || '').includes('wav') ? await parseWav(blob) : null;
+  if (h) { meta.wav = h; meta.duration = h.frames / h.sr; meta.env = await wavEnvelope(blob, h); }
+  else {
+    const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+    const L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
+    meta.wav = null; meta.duration = buf.duration; meta.env = chsEnvelope([L, R]);
+  }
+  return meta;
+}
+async function ensureAnalysed(src) {
+  if (src.members) { for (const id of src.members) { const m = userMeta.find(x => x.id === id); if (m) await ensureAnalysed(m); } return; }
+  if (!src.env) { await analyse(src); await saveMeta(src); }
+}
+function busMembers(src) { return src.members.map(id => userMeta.find(x => x.id === id)).filter(Boolean); }
+function srcDuration(src) { return src.members ? Math.min(...busMembers(src).map(m => m.duration || 0)) : src.duration; }
+function srcEnv(src) {
+  if (!src.members) return src.env;
+  const ms = busMembers(src), n = Math.min(...ms.map(m => m.env.length)), env = [];
+  for (let k = 0; k < n; k++) { let p = 0; for (const m of ms) if (k < m.env.length) p += Math.pow(10, m.env[k] / 10); env.push(10 * Math.log10(p + 1e-12)); }
+  return env;
+}
+async function readSeconds(src, startSec, lenSec) {
+  if (src.members) {
+    const n = Math.round(lenSec * SR), sum = [new Float32Array(n), new Float32Array(n)];
+    for (const m of busMembers(src)) {
+      const c = await readSeconds(m, startSec, lenSec);
+      for (let ch = 0; ch < 2; ch++) { const a = c[ch], o = sum[ch], e = Math.min(n, a.length); for (let i = 0; i < e; i++) o[i] += a[i]; }
+    }
+    return sum;
+  }
+  if (src.wav) return readWavSeconds(src, src.wav, startSec, lenSec);
+  const [L, R] = await decodeFull(src), s = Math.floor(startSec * SR), e = Math.min(L.length, s + Math.round(lenSec * SR));
+  return [L.slice(s, e), R.slice(s, e)];
+}
+// Choose a clip start that isn't mostly silence (stems often have long gaps)
+function chooseStartWin(env, segW, rng) {
+  const nw = env.length; if (nw <= segW) return 0;
+  const sorted = [...env].sort((a, b) => a - b), ref = sorted[Math.floor(nw * 0.95)];
+  const pref = new Uint32Array(nw + 1); for (let k = 0; k < nw; k++) pref[k + 1] = pref[k] + (env[k] > ref - 24 ? 1 : 0);
+  const good = []; let best = -1, bestK = 0;
+  for (let k = 0; k + segW <= nw; k++) { const c = pref[k + segW] - pref[k]; if (c >= segW * 0.75) good.push(k); if (c > best) { best = c; bestK = k; } }
+  return good.length ? good[Math.floor(rng() * good.length)] : bestK;
+}
+async function pickSegment(skill, rng = Math.random) {
+  const enabled = allSources().filter(isEnabled);
+  let pool;
+  const fixed = store.settings.sourceId;
+  if (fixed !== 'auto') pool = enabled.filter(s => s.id === fixed);
+  if (!pool || !pool.length) {
+    pool = enabled;
+    if (skill.prefer) { const p = enabled.filter(s => skill.prefer.includes(s.type)); if (p.length) pool = p; }
+    // favour the user's own files when they have some that fit
+    const own = pool.filter(s => !s.builtin); if (own.length && rng() < 0.8) pool = own;
+  }
+  if (!pool.length) pool = builtins;
+  const src = pool[Math.floor(rng() * pool.length)];
+  let chs, pre, start = 0;
+  if (src.builtin) {
+    const n = src.chs[0].length;
+    pre = Math.min(SR, n - 1);
+    chs = src.chs.map(ch => { const o = new Float32Array(pre + n); o.set(ch.subarray(n - pre), 0); o.set(ch, pre); return o; });
+  } else {
+    await ensureAnalysed(src);
+    const dur = srcDuration(src), len = Math.min(store.settings.loopSeconds, dur);
+    const k = chooseStartWin(srcEnv(src), Math.ceil(len / ENV_WIN), rng);
+    start = Math.max(0, Math.min(k * ENV_WIN, dur - len));
+    const preSec = Math.min(1, start);
+    chs = await readSeconds(src, start - preSec, preSec + len);
+    pre = Math.min(Math.round(preSec * SR), chs[0].length - 1);
+  }
+  const g = 0.9 / Math.max(peakOf(chs), 1e-6);
+  for (const ch of chs) for (let i = 0; i < ch.length; i++) ch[i] *= g;
+  return { chs, pre, sr: SR, sc: sidechain(chs), src, start };
+}
+
+/* ---------- ZIP reading (Cambridge-MT sessions come as ZIPs) ---------- */
+async function zipEntries(file) {
+  const u64 = (dv, o) => dv.getUint32(o, true) + dv.getUint32(o + 4, true) * 4294967296;
+  const tailLen = Math.min(file.size, 65557);
+  const tail = new DataView(await file.slice(file.size - tailLen).arrayBuffer());
+  let e = -1;
+  for (let i = tailLen - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('Not a ZIP file, or it is damaged');
+  let count = tail.getUint16(e + 10, true), cdSize = tail.getUint32(e + 12, true), cdOff = tail.getUint32(e + 16, true);
+  if (cdOff === 0xFFFFFFFF || cdSize === 0xFFFFFFFF || count === 0xFFFF) {
+    const locAt = file.size - tailLen + e - 20;
+    const loc = new DataView(await file.slice(locAt, locAt + 20).arrayBuffer());
+    if (loc.getUint32(0, true) !== 0x07064b50) throw new Error('ZIP64 record missing');
+    const recOff = u64(loc, 8);
+    const rec = new DataView(await file.slice(recOff, recOff + 56).arrayBuffer());
+    count = u64(rec, 32); cdSize = u64(rec, 40); cdOff = u64(rec, 48);
+  }
+  const cd = new DataView(await file.slice(cdOff, cdOff + cdSize).arrayBuffer());
+  const dec = new TextDecoder();
+  const out = [];
+  let p = 0;
+  while (p + 46 <= cd.byteLength && cd.getUint32(p, true) === 0x02014b50) {
+    const method = cd.getUint16(p + 10, true);
+    let comp = cd.getUint32(p + 20, true), size = cd.getUint32(p + 24, true);
+    const nl = cd.getUint16(p + 28, true), xl = cd.getUint16(p + 30, true), cl = cd.getUint16(p + 32, true);
+    let lho = cd.getUint32(p + 42, true);
+    const name = dec.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nl));
+    let x = p + 46 + nl; const xe = x + xl;
+    while (x + 4 <= xe) {
+      const id = cd.getUint16(x, true), len = cd.getUint16(x + 2, true);
+      if (id === 0x0001) {
+        let q = x + 4;
+        if (size === 0xFFFFFFFF) { size = u64(cd, q); q += 8; }
+        if (comp === 0xFFFFFFFF) { comp = u64(cd, q); q += 8; }
+        if (lho === 0xFFFFFFFF) { lho = u64(cd, q); q += 8; }
+      }
+      x += 4 + len;
+    }
+    out.push({ name, method, comp, size, lho });
+    p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+async function zipExtract(file, en) {
+  const lh = new DataView(await file.slice(en.lho, en.lho + 30).arrayBuffer());
+  if (lh.getUint32(0, true) !== 0x04034b50) throw new Error('Bad ZIP entry: ' + en.name);
+  const start = en.lho + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
+  const data = file.slice(start, start + en.comp);
+  const type = /\.wav/i.test(en.name) ? 'audio/wav' : '';
+  if (en.method === 0) return new Blob([data], { type });
+  if (en.method === 8) {
+    if (typeof DecompressionStream === 'undefined') throw new Error('This browser cannot unzip files. Unzip it first and drop the folder instead.');
+    const b = await new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+    return new Blob([b], { type });
+  }
+  throw new Error('Unsupported ZIP compression in ' + en.name);
+}
+
+/* ---------- private cloud library (Cloudflare Worker + R2, behind Cloudflare Access) ---------- */
+const cloud = { on: false, status: '' };
+const apiUrl = (p) => new URL('api/' + p, location.href).toString();
+async function cloudInit() {
+  if (!/^https?:$/.test(location.protocol)) { cloud.status = 'Cloud storage works in the online version of the app. Files you add here stay in this browser.'; return; }
+  try {
+    const r = await fetch(apiUrl('library'), { cache: 'no-store', credentials: 'same-origin' });
+    const ct = r.headers.get('content-type') || '';
+    if (r.ok && ct.includes('json')) {
+      const d = await r.json();
+      for (const m of d.items || []) { m.cloud = true; userMeta.push(m); }
+      cloud.on = true; cloud.status = 'Connected to your private cloud library.';
+    } else if (r.status === 503 || r.status === 401 || r.status === 403) {
+      cloud.status = 'Cloud storage is locked until Cloudflare Access is set up for this site (see the README). Files you add go to this browser for now.';
+    } else cloud.status = '';
+  } catch (e) { cloud.status = ''; }
+}
+function cloudItems() { return userMeta.filter(m => m.cloud); }
+let manifestChain = Promise.resolve();
+function putManifest() {
+  manifestChain = manifestChain.catch(() => { }).then(async () => {
+    const items = cloudItems().map(({ cloud: _c, ...m }) => m);
+    const r = await fetch(apiUrl('library'), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ version: 1, items }) });
+    if (!r.ok) throw new Error('Saving the cloud library failed (' + r.status + ')');
+  });
+  return manifestChain;
+}
+async function saveMeta(m) { if (m.cloud) await putManifest(); else await idb.putMeta(m); }
+const PART = 50 * 1024 * 1024;
+async function cloudUpload(key, blob, onProgress) {
+  const k = encodeURIComponent(key);
+  if (blob.size <= PART) {
+    const r = await fetch(apiUrl('audio/' + key), { method: 'PUT', body: blob, headers: { 'content-type': blob.type || 'application/octet-stream' } });
+    if (!r.ok) throw new Error('Upload failed (' + r.status + ')');
+    onProgress && onProgress(1); return;
+  }
+  // Big files go up in 50 MB parts (Workers cap a single request body at 100 MB)
+  const c = await fetch(apiUrl('mpu/create?key=' + k), { method: 'POST', headers: { 'x-content-type': blob.type || 'application/octet-stream' } });
+  if (!c.ok) throw new Error('Upload failed to start (' + c.status + ')');
+  const { uploadId } = await c.json(), u = encodeURIComponent(uploadId), parts = [], n = Math.ceil(blob.size / PART);
+  try {
+    for (let i = 0; i < n; i++) {
+      const r = await fetch(apiUrl(`mpu/part?key=${k}&uploadId=${u}&part=${i + 1}`), { method: 'PUT', body: blob.slice(i * PART, Math.min(blob.size, (i + 1) * PART)) });
+      if (!r.ok) throw new Error('Upload part failed (' + r.status + ')');
+      parts.push(await r.json()); onProgress && onProgress((i + 1) / n);
+    }
+    const f = await fetch(apiUrl(`mpu/complete?key=${k}&uploadId=${u}`), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ parts }) });
+    if (!f.ok) throw new Error('Upload failed to finish (' + f.status + ')');
+  } catch (e) {
+    fetch(apiUrl(`mpu/abort?key=${k}&uploadId=${u}`), { method: 'DELETE' }).catch(() => { });
+    throw e;
+  }
+}
+async function cloudDelete(key) { const r = await fetch(apiUrl('audio/' + key), { method: 'DELETE' }); if (!r.ok && r.status !== 404) throw new Error('Delete failed (' + r.status + ')'); }
+const slug = (s) => (s || 'files').normalize('NFKD').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'files';
+
+/* =====================================================================
+   The compression ladder
+   ===================================================================== */
+const rnd = (a, b) => a + Math.random() * (b - a);
+function assign(right, wrong) { return Math.random() < 0.5 ? { A: right, B: wrong, correct: 'A' } : { A: wrong, B: right, correct: 'B' }; }
+const fmtP = (p) => p ? `Threshold ${p.threshold.toFixed(1)} dB · Ratio ${fmtNum(p.ratio)}:1 · Attack ${fmtNum(p.attack)} ms · Release ${fmtNum(p.release)} ms` : 'No compression';
+
+const SKILLS = [
+  {
+    id: 'c1', name: 'Compressed or not', unit: 'dB', scale: 'lin', start: 12, min: 0.25, max: 20, steps: [4, 2, 1, 0.5], prefer: null,
+    desc: 'One version is compressed (4:1, 5 ms attack, 120 ms release), the other is not. The amount of gain reduction shrinks as you get it right.',
+    question: 'Which version is compressed?',
+    level: v => `${fmtNum(v)} dB gain reduction`,
+    score: v => `You can hear about ${fmtNum(v)} dB of gain reduction`,
+    dryAllowed: false,
+    build(level, seg) {
+      const comp = renderComp(seg, { ratio: 4, attack: 5, release: 120, knee: 6, targetGR: level });
+      const dry = renderDry(seg);
+      const a = assign(comp, dry);
+      a.names = { [a.correct]: 'Compressed', [a.correct === 'A' ? 'B' : 'A']: 'Uncompressed' };
+      a.explain = 'Compression turns the loud moments down. After loudness matching, the compressed version has smaller jumps between loud and quiet: transients sound a little blunter, and quiet details (tails, room, breaths) sit a bit higher.';
+      return a;
+    },
+  },
+  {
+    id: 'c2', name: 'How much', unit: 'dB', scale: 'lin', start: 8, min: 0.25, max: 14, steps: [3, 1.5, 0.75, 0.4], prefer: null,
+    desc: 'Both versions are compressed with the same settings except the threshold. Pick the one working harder.',
+    question: 'Which version has MORE gain reduction?',
+    level: v => `${fmtNum(v)} dB difference`,
+    score: v => `You can hear a ${fmtNum(v)} dB difference in gain reduction`,
+    dryAllowed: true,
+    build(level, seg) {
+      const base = rnd(1.5, 5);
+      const p = { ratio: 4, attack: 5, release: 120, knee: 6 };
+      const more = renderComp(seg, { ...p, targetGR: base + level });
+      const less = renderComp(seg, { ...p, targetGR: base });
+      const a = assign(more, less);
+      a.names = { [a.correct]: 'More gain reduction', [a.correct === 'A' ? 'B' : 'A']: 'Less gain reduction' };
+      a.explain = 'More gain reduction means the loud parts are held down further, so the clip feels denser and flatter. Use Dry as the anchor: the version that sounds furthest from Dry is the one working harder.';
+      return a;
+    },
+  },
+  {
+    id: 'c3', name: 'Attack', unit: 'ms', scale: 'log', start: 40, min: 0.3, max: 150, steps: [2, 1.5, 1.25, 1.12], prefer: ['drums', 'mix'],
+    desc: 'Same threshold and ratio, different attack time. Drums show it best: a slow attack lets the front of each hit through.',
+    question: 'Which version has the SLOWER attack?',
+    level: v => `${fmtNum(v)} ms attack difference`,
+    score: v => `You can hear a ${fmtNum(v)} ms change in attack`,
+    dryAllowed: true,
+    build(level, seg) {
+      const fast = rnd(0.5, 2), p = { ratio: 4, release: 100, knee: 6 };
+      const fastV = renderComp(seg, { ...p, attack: fast, targetGR: rnd(8, 12) });
+      const slowV = renderComp(seg, { ...p, attack: fast + level, threshold: fastV.params.threshold });
+      const a = assign(slowV, fastV);
+      a.names = { [a.correct]: 'Slower attack', [a.correct === 'A' ? 'B' : 'A']: 'Faster attack' };
+      a.explain = 'A slow attack lets the first few milliseconds of each hit pass before the compressor clamps down, so you hear more snap, click and punch. A fast attack catches the transient and rounds it off, which sounds smaller and smoother.';
+      return a;
+    },
+  },
+  {
+    id: 'c4', name: 'Release', unit: 'ms', scale: 'log', start: 600, min: 5, max: 2000, steps: [2, 1.5, 1.25, 1.12], prefer: ['bass', 'vocal', 'mix'],
+    desc: 'Same threshold and ratio, different release time. Listen to what happens between notes and hits.',
+    question: 'Which version has the FASTER release?',
+    level: v => `${fmtNum(v)} ms release difference`,
+    score: v => `You can hear a ${fmtNum(v)} ms change in release`,
+    dryAllowed: true,
+    build(level, seg) {
+      const fast = rnd(30, 70), p = { ratio: 4, attack: 2, knee: 6 };
+      const fastV = renderComp(seg, { ...p, release: fast, targetGR: rnd(8, 12) });
+      const slowV = renderComp(seg, { ...p, release: fast + level, threshold: fastV.params.threshold });
+      const a = assign(fastV, slowV);
+      a.names = { [a.correct]: 'Faster release', [a.correct === 'A' ? 'B' : 'A']: 'Slower release' };
+      a.explain = 'A fast release lets the level spring back up between hits, so tails, room sound and noise swell up after each loud moment: that is pumping or breathing. A slow release stays turned down longer, which sounds steadier but flatter.';
+      return a;
+    },
+  },
+  {
+    id: 'c5', name: 'Ratio and limiting', unit: '×', scale: 'log', start: 10, min: 1.08, max: 30, steps: [1.6, 1.3, 1.15, 1.07], prefer: null,
+    desc: 'Both versions have the same peak gain reduction. One uses a gentler ratio, the other a harder one, up to limiting.',
+    question: 'Which version has the HIGHER ratio (closer to a limiter)?',
+    level: v => `ratio ×${fmtNum(v)}`,
+    score: v => `You can hear a ratio change of ×${fmtNum(v)} (for example 2:1 vs ${fmtNum(2 * v)}:1)`,
+    dryAllowed: true,
+    build(level, seg) {
+      const r0 = rnd(1.5, 2.5), gr = rnd(6, 9), p = { attack: 1, release: 80, knee: 3 };
+      const hi = renderComp(seg, { ...p, ratio: Math.min(r0 * level, 60), targetGR: gr });
+      const lo = renderComp(seg, { ...p, ratio: r0, targetGR: gr });
+      const a = assign(hi, lo);
+      a.names = { [a.correct]: 'Higher ratio', [a.correct === 'A' ? 'B' : 'A']: 'Lower ratio' };
+      a.explain = 'At the same peak gain reduction, a low ratio starts working on medium-loud material too and gently shapes the whole performance. A high ratio leaves everything below the threshold alone and slams only the peaks flat: busier, more "held" peaks with untouched quieter parts.';
+      return a;
+    },
+  },
+];
+const SKILL = Object.fromEntries(SKILLS.map(s => [s.id, s]));
+
+/* =====================================================================
+   Staircase: 2-down / 1-up, step size shrinks every 2 reversals
+   ===================================================================== */
+const REVERSALS = 8, MAX_TRIALS = 70;
+function newRun(skill, prevThr) {
+  let v = skill.start;
+  if (prevThr != null) v = clamp(skill.scale === 'log' ? prevThr * Math.pow(skill.steps[0], 1.5) : prevThr + skill.steps[0] * 1.5, skill.min, skill.max);
+  return { value: v, streak: 0, dir: 0, reversals: [], trials: 0, correct: 0, track: [], startedAt: Date.now() };
+}
+function stepRun(run, skill, correct) {
+  run.trials++; if (correct) run.correct++;
+  run.track.push([+run.value.toFixed(4), correct ? 1 : 0]);
+  let move = 0;
+  if (correct) { run.streak++; if (run.streak >= 2) { run.streak = 0; move = -1; } }
+  else { run.streak = 0; move = 1; }
+  if (move) {
+    if (run.dir && move !== run.dir) run.reversals.push(run.value);
+    run.dir = move;
+    const st = skill.steps[Math.min(Math.floor(run.reversals.length / 2), skill.steps.length - 1)];
+    run.value = skill.scale === 'log' ? run.value * Math.pow(st, move) : run.value + move * st;
+    run.value = clamp(run.value, skill.min, skill.max);
+  }
+  run.done = run.reversals.length >= REVERSALS || run.trials >= MAX_TRIALS;
+}
+function runThreshold(run, skill) {
+  let vals = run.reversals.slice(2);
+  if (vals.length < 2) vals = run.track.slice(-10).map(t => t[0]);
+  return skill.scale === 'log' ? geomean(vals) : mean(vals);
+}
+function bestThreshold(id) { const r = skState(id).runs; return r.length ? Math.min(...r.map(x => x.threshold)) : null; }
+function latestThreshold(id) { const r = skState(id).runs; return r.length ? r[r.length - 1].threshold : null; }
+function isUnlocked(i) { return store.settings.unlockAll || i === 0 || skState(SKILLS[i - 1].id).runs.length > 0; }
+
+/* =====================================================================
+   Trainer UI
+   ===================================================================== */
+let q = null;           // current question
+let state = 'idle';     // idle | preparing | question | answered | finished
+let curSkill = SKILL[store.settings.currentSkill] || SKILLS[0];
+if (!isUnlocked(SKILLS.indexOf(curSkill))) curSkill = SKILLS[0];
+
+function renderLadder() {
+  const el = $('ladder'); el.innerHTML = '';
+  SKILLS.forEach((s, i) => {
+    const st = skState(s.id), un = isUnlocked(i), thr = latestThreshold(s.id);
+    const d = document.createElement('div');
+    d.className = 'step' + (s === curSkill ? ' active' : '') + (un ? '' : ' locked');
+    let sub = un ? (thr != null ? `Threshold ${fmtNum(thr)} ${s.unit} · ${st.runs.length} run${st.runs.length > 1 ? 's' : ''}` : (st.run ? `In progress · ${st.run.reversals.length}/${REVERSALS} reversals` : 'Not measured yet')) : '🔒 Finish the step above to unlock';
+    d.innerHTML = `<div class="t">${i + 1}. ${s.name}</div><div class="s">${sub}</div>`;
+    if (un) d.onclick = () => { if (s !== curSkill) { curSkill = s; store.settings.currentSkill = s.id; save(); startQuestion(); renderLadder(); } };
+    el.appendChild(d);
+  });
+}
+function renderSourceSel() {
+  const sel = $('sourceSel'), v = store.settings.sourceId;
+  sel.innerHTML = '<option value="auto">Auto (rotate library)</option>' + allSources().filter(isEnabled).map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+  sel.value = [...sel.options].some(o => o.value === v) ? v : 'auto';
+  store.settings.sourceId = sel.value;
+}
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+function renderTrainer() {
+  const s = curSkill, run = skState(s.id).run;
+  $('skillTitle').textContent = `${SKILLS.indexOf(s) + 1}. ${s.name}`;
+  $('skillDesc').textContent = s.desc;
+  $('levelBadge').textContent = run ? 'Level: ' + s.level(run.value) : '';
+  $('runMeta').textContent = run ? `Run: question ${run.trials + (state === 'question' ? 1 : 0)} · reversals ${run.reversals.length}/${REVERSALS} · ${run.trials ? Math.round(100 * run.correct / run.trials) : 0}% right` + (q ? ` · Audio: ${q.seg.src.name}${q.seg.src.builtin ? '' : ' @ ' + q.seg.start.toFixed(1) + ' s'}` : '') : '';
+  $('questionText').textContent = state === 'idle' ? 'Press Start to begin.' : state === 'preparing' ? 'Preparing audio…' : s.question;
+  const hasQ = q && (state === 'question' || state === 'answered');
+  ['A', 'B'].forEach(k => { const b = $('l' + k); b.disabled = !hasQ; b.firstChild.textContent = state === 'answered' ? `${k}: ${q.names[k]}` : k; });
+  $('lD').disabled = !hasQ || (!s.dryAllowed && state !== 'answered');
+  $('ansA').disabled = $('ansB').disabled = state !== 'question';
+  $('nextBtn').textContent = state === 'idle' ? 'Start' : state === 'finished' ? 'Start next run' : 'Next';
+  $('nextBtn').disabled = state === 'preparing' || state === 'question';
+  $('skipBtn').disabled = state !== 'question';
+  $('playBtn').textContent = Player.playing ? '■ Stop' : '▶ Play';
+  $('playBtn').disabled = !hasQ;
+  ['A', 'B', 'D'].forEach(k => $('l' + k).classList.toggle('on', Player.playing && Player.current === k));
+}
+Player.onChange = renderTrainer;
+
+async function startQuestion() {
+  const s = curSkill, st = skState(s.id);
+  if (!st.run || st.run.done) { st.run = newRun(s, latestThreshold(s.id)); save(); }
+  state = 'preparing'; $('feedback').hidden = true; $('runDone').hidden = true; $('status').textContent = '';
+  renderTrainer();
+  await new Promise(r => setTimeout(r, 20));
+  try {
+    const seg = await pickSegment(s);
+    const built = s.build(st.run.value, seg);
+    const versions = finalize({ A: built.A, B: built.B, D: renderDry(seg) }, SR);
+    q = { skill: s, seg, versions, correct: built.correct, names: built.names, explain: built.explain, level: st.run.value, startedAt: Date.now() };
+    if (Player.current === 'D' && !s.dryAllowed) Player.current = 'A';
+    if (!Player.playing || !store.settings.autoPlay) Player.current = 'A';
+    const keepPlaying = Player.playing && store.settings.autoPlay;
+    Player.load(versions);
+    if (!keepPlaying && Player.playing) Player.stop(true);
+    if (keepPlaying) Player.select('A');
+    state = 'question';
+    markActive();
+  } catch (e) {
+    console.error(e); state = 'idle'; $('status').textContent = 'Could not prepare audio: ' + e.message;
+  }
+  renderTrainer(); renderLadder();
+}
+
+function answer(choice) {
+  if (state !== 'question') return;
+  const s = curSkill, st = skState(s.id), run = st.run;
+  const correct = choice === q.correct;
+  st.total++; if (correct) st.correct++;
+  const before = run.value;
+  stepRun(run, s, correct);
+  markActive();
+  state = 'answered';
+  const fb = $('feedback'); fb.hidden = false; fb.className = correct ? 'ok' : 'bad';
+  const other = q.correct === 'A' ? 'B' : 'A';
+  const row = (k) => { const v = q.versions[k]; return `<tr><td class="tag${k}">${k}</td><td>${q.names[k]}</td><td class="muted">${fmtP(v.params)}</td><td>${v.params ? `Peak GR ${v.peakGR.toFixed(1)} dB · avg ${v.avgGR.toFixed(1)} dB` : ''}</td></tr>`; };
+  const nextNote = run.done ? '' : (run.value < before ? 'Next one gets harder.' : run.value > before ? 'Next one gets easier.' : 'One more right in a row and it gets harder.');
+  fb.innerHTML = `<div class="head">${correct ? '✓ Right' : '✗ Not this time'}: ${q.correct} was the ${q.names[q.correct].toLowerCase()} version.</div>
+    <div class="small muted">You answered ${choice}. This question was set at ${s.level(before)}. ${nextNote}</div>
+    <table>${row('A')}${row('B')}</table>
+    <div class="small">${q.explain}</div>
+    <div class="small muted" style="margin-top:6px">Switch between A, B and Dry to hear it again. The meter above now shows each version's gain reduction.</div>`;
+  if (run.done) finishRun();
+  save();
+  renderTrainer(); renderLadder(); renderToday();
+}
+
+function finishRun() {
+  const s = curSkill, st = skState(s.id), run = st.run;
+  const thr = runThreshold(run, s);
+  const prevBest = bestThreshold(s.id);
+  st.runs.push({ date: new Date().toISOString(), threshold: thr, trials: run.trials, accuracy: run.correct / run.trials, reversals: run.reversals.length });
+  st.run = null;
+  state = 'finished';
+  const idx = SKILLS.indexOf(s), unlocked = idx + 1 < SKILLS.length && st.runs.length === 1 && !store.settings.unlockAll;
+  const box = $('runDone'); box.hidden = false;
+  box.innerHTML = `<div style="font-weight:700;font-size:17px">Run complete: ${s.score(thr)}.</div>
+    <div class="small" style="margin-top:4px">${run.trials} questions, ${Math.round(100 * run.correct / run.trials)}% right${prevBest != null ? `. Previous best: ${fmtNum(prevBest)} ${s.unit}${thr < prevBest ? ', so this is a new best' : ''}` : ''}.</div>
+    ${unlocked ? `<div class="small" style="margin-top:4px">Step ${idx + 2}, ${SKILLS[idx + 1].name}, is now unlocked.</div>` : ''}
+    <div class="small muted" style="margin-top:4px">Press Start next run to measure again, or pick another step on the left.</div>`;
+}
+
+function markActive() {
+  const now = Date.now(), dt = (now - (store.lastActive || 0)) / 1000;
+  if (dt > 0 && dt < 600) { const k = todayKey(); store.daily[k] = (store.daily[k] || 0) + Math.min(dt, 90); }
+  store.lastActive = now; save();
+}
+function renderToday() {
+  const m = (store.daily[todayKey()] || 0) / 60;
+  $('todayMin').textContent = Math.floor(m);
+  $('todayBar').style.width = Math.min(100, m / 30 * 100) + '%';
+}
+
+/* ---------- gain reduction meter ---------- */
+const COLORS = { A: '#6aa9ff', B: '#ffb35c', D: '#b9c0cc' };
+function drawMeter() {
+  const c = $('meter'), g = c.getContext('2d');
+  const W = c.width, H = c.height, plotW = W - 70, top = 12, plotH = H - 30;
+  g.clearRect(0, 0, W, H);
+  if (q && (state === 'question' || state === 'answered' || state === 'finished')) {
+    const pos = Player.pos(), dur = Player.dur;
+    const reveal = state !== 'question';
+    if (reveal) {
+      let maxGR = 3;
+      for (const k of ['A', 'B']) { const gr = q.versions[k].gr; if (gr) for (const v of gr) maxGR = Math.max(maxGR, v); }
+      maxGR = Math.ceil(maxGR * 1.1);
+      g.font = '20px sans-serif'; g.fillStyle = '#6b7383'; g.strokeStyle = '#2a303b'; g.lineWidth = 1;
+      const stepDb = maxGR > 18 ? 6 : 3;
+      for (let d = 0; d <= maxGR; d += stepDb) { const y = top + d / maxGR * plotH; g.beginPath(); g.moveTo(0, y); g.lineTo(plotW, y); g.stroke(); g.fillText('-' + d, plotW + 6, y + 7); }
+      for (const k of ['A', 'B']) {
+        const gr = q.versions[k].gr; if (!gr) continue;
+        g.strokeStyle = COLORS[k]; g.lineWidth = Player.current === k ? 3 : 1.4; g.globalAlpha = Player.current === k || !Player.playing ? 1 : 0.55;
+        g.beginPath();
+        for (let i = 0; i < gr.length; i++) { const x = i / gr.length * plotW, y = top + gr[i] / maxGR * plotH; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+        g.stroke(); g.globalAlpha = 1;
+      }
+      g.fillStyle = '#9aa3b2'; g.fillText('Gain reduction (dB)', 8, H - 6);
+      if (pos != null) {
+        const v = q.versions[Player.current], gr = v.gr; const val = gr ? gr[Math.min(gr.length - 1, Math.floor(pos / dur * gr.length))] : 0;
+        g.fillStyle = COLORS[Player.current]; g.fillRect(plotW + 40, top, 22, val / maxGR * plotH);
+        g.fillText(val.toFixed(1), plotW + 2, H - 6);
+      }
+    } else {
+      g.fillStyle = '#6b7383'; g.font = '22px sans-serif';
+      g.fillText('The gain reduction meter appears after you answer.', 16, H / 2 + 6);
+    }
+    if (pos != null) { const x = pos / dur * plotW; g.strokeStyle = '#ffffffaa'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+  }
+  requestAnimationFrame(drawMeter);
+}
+
+/* =====================================================================
+   Progress tab
+   ===================================================================== */
+function normPos(s, v) { return s.scale === 'log' ? Math.log(v / s.min) / Math.log(s.max / s.min) : (v - s.min) / (s.max - s.min); }
+function sparkline(s, runs) {
+  const W = 300, H = 70;
+  if (runs.length < 1) return `<svg width="${W}" height="${H}"><text x="0" y="40" fill="#6b7383" font-size="13">No runs yet</text></svg>`;
+  const vals = runs.map(r => r.threshold), tr = v => s.scale === 'log' ? Math.log(v) : v;
+  let lo = Math.min(...vals.map(tr)), hi = Math.max(...vals.map(tr)); if (hi - lo < 1e-6) { lo -= 0.5; hi += 0.5; }
+  const pts = vals.map((v, i) => [runs.length === 1 ? W / 2 : 8 + i / (runs.length - 1) * (W - 16), 8 + (1 - (tr(v) - lo) / (hi - lo)) * (H - 16)]);
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><polyline fill="none" stroke="#7cb2ff" stroke-width="2" points="${pts.map(p => p.join(',')).join(' ')}"/>${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#7cb2ff"><title>${new Date(runs[i].date).toLocaleDateString()}: ${fmtNum(vals[i])} ${s.unit}</title></circle>`).join('')}</svg>`;
+}
+function renderProgress() {
+  $('progProfile').textContent = store.settings.profile === 'monitors' ? 'Monitors' : 'Headphones';
+  const measured = SKILLS.filter(s => skState(s.id).runs.length);
+  const weakest = measured.length > 1 ? measured.reduce((a, b) => normPos(a, latestThreshold(a.id)) >= normPos(b, latestThreshold(b.id)) ? a : b) : null;
+  $('progCards').innerHTML = SKILLS.map((s, i) => {
+    const st = skState(s.id), last = latestThreshold(s.id), best = bestThreshold(s.id);
+    const pct = last != null ? Math.round(100 * (1 - clamp(normPos(s, last), 0, 1))) : 0;
+    return `<div class="card skillcard ${s === weakest ? 'focus' : ''}">
+      <div class="row"><b>${i + 1}. ${s.name}</b>${s === weakest ? '<span class="badge" style="color:var(--b)">Weakest, practice here</span>' : ''}</div>
+      <div class="big">${last != null ? fmtNum(last) + ' ' + s.unit : '—'}</div>
+      <div class="small muted">${last != null ? s.score(last) : 'Finish a run to measure this skill.'}</div>
+      <div class="pbar"><div style="width:${pct}%"></div></div>
+      <div class="small muted">Best ${best != null ? fmtNum(best) + ' ' + s.unit : '—'} · ${st.runs.length} runs · ${st.total} questions · ${st.total ? Math.round(100 * st.correct / st.total) : 0}% right</div>
+      <div style="margin-top:8px">${sparkline(s, st.runs)}</div>
+    </div>`;
+  }).join('');
+}
+
+/* =====================================================================
+   Library tab
+   ===================================================================== */
+const TYPES = [['drums', 'Drums'], ['bass', 'Bass'], ['vocal', 'Vocal'], ['mix', 'Full mix'], ['other', 'Other']];
+const fmtDur = d => d ? `${Math.floor(d / 60)}:${String(Math.round(d % 60)).padStart(2, '0')}` : '';
+const fmtBytes = b => b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : (b / 1e6).toFixed(b > 1e8 ? 0 : 1) + ' MB';
+function renderLibrary() {
+  const groups = [['Built-in loops', builtins, null]];
+  const gkey = m => (m.cloud ? 'c' : 'l') + '|' + (m.session || '');
+  const keys = [...new Set(userMeta.map(gkey))].sort((a, b) => (a.endsWith('|') - b.endsWith('|')) || a.localeCompare(b));
+  for (const k of keys) {
+    const [where, sess] = [k[0], k.slice(2)];
+    const list = userMeta.filter(m => gkey(m) === k).sort((a, b) => (a.members ? -1 : b.members ? 1 : a.name.localeCompare(b.name)));
+    groups.push([(sess || 'Single files') + (where === 'c' ? ' · in your cloud library' : ' · in this browser'), list, k]);
+  }
+  const row = (s) => `<tr data-id="${s.id}">
+    <td><input type="checkbox" class="en" ${isEnabled(s) ? 'checked' : ''}></td>
+    <td>${escapeHtml(s.name)}</td>
+    <td><select class="ty" ${s.builtin ? 'disabled' : ''}>${TYPES.map(([v, l]) => `<option value="${v}" ${s.type === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+    <td class="muted">${s.builtin ? '4 s loop' : s.members ? `${s.members.length} drum tracks summed` : fmtDur(s.duration)}</td>
+    <td>${s.builtin ? '' : '<button class="btn del" style="padding:3px 10px">Remove</button>'}</td></tr>`;
+  $('libBody').innerHTML = groups.map(([title, list, key]) => `<tr class="grp"><td colspan="5"><div class="row"><b>${escapeHtml(title)}</b><span class="muted small">${list.length} item${list.length === 1 ? '' : 's'}</span>${key ? `<div class="spacer"></div><button class="btn delgrp" data-s="${escapeHtml(key)}" style="padding:3px 10px">Remove session</button>` : ''}</div></td></tr>` + list.map(row).join('')).join('');
+  $('libBody').querySelectorAll('tr[data-id]').forEach(tr => {
+    const id = tr.dataset.id, s = allSources().find(x => x.id === id);
+    tr.querySelector('.en').onchange = async (e) => {
+      if (s.builtin) { store.settings.builtinEnabled[id] = e.target.checked; save(); }
+      else { s.enabled = e.target.checked; await saveMeta(s).catch(err => $('libStatus').textContent = err.message); }
+      renderSourceSel();
+    };
+    tr.querySelector('.ty').onchange = async (e) => { s.type = e.target.value; await saveMeta(s).catch(err => $('libStatus').textContent = err.message); };
+    const del = tr.querySelector('.del');
+    if (del) del.onclick = () => removeSources([id]);
+  });
+  $('libBody').querySelectorAll('.delgrp').forEach(b => b.onclick = () => {
+    const key = b.dataset.s, ids = userMeta.filter(m => gkey(m) === key).map(m => m.id);
+    if (confirm(`Remove ${ids.length} item${ids.length === 1 ? '' : 's'} from your library?`)) removeSources(ids);
+  });
+  renderStorage();
+}
+async function removeSources(ids) {
+  const st = $('libStatus'); let cloudChanged = false;
+  try {
+    for (const id of ids) {
+      const m = userMeta.find(x => x.id === id); if (!m) continue;
+      if (m.cloud) { if (!m.members) { st.textContent = 'Removing ' + m.name + '…'; await cloudDelete(m.key); } cloudChanged = true; }
+      else await idb.del(id);
+      decodeCache.delete(id); blobCache.delete(id);
+      userMeta = userMeta.filter(x => x.id !== id);
+    }
+    for (const b of userMeta.filter(m => m.members)) {
+      const left = b.members.filter(id => !ids.includes(id));
+      if (left.length !== b.members.length) {
+        if (left.length >= 2) { b.members = left; if (b.cloud) cloudChanged = true; else await idb.putMeta(b); }
+        else { userMeta = userMeta.filter(m => m !== b); if (b.cloud) cloudChanged = true; else await idb.del(b.id); }
+      }
+    }
+    if (cloudChanged) await putManifest();
+    st.textContent = '';
+  } catch (e) { console.error(e); st.textContent = 'Could not remove everything: ' + e.message; }
+  renderLibrary(); renderSourceSel();
+}
+async function renderStorage() {
+  const parts = [];
+  if (cloud.on) parts.push(`Cloud library: ${cloudItems().filter(m => !m.members).length} files, ${fmtBytes(cloudItems().reduce((s, m) => s + (m.size || 0), 0))}.`);
+  if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); parts.push(`This browser: ${fmtBytes(e.usage || 0)} used of about ${fmtBytes(e.quota || 0)}.`); }
+  $('libStorage').textContent = parts.join(' ');
+  $('cloudStatus').textContent = cloud.status;
+}
+
+/* ---------- importing: files, folders, and ZIPs ---------- */
+async function candsFromFile(f, session, cands) {
+  if (/\.zip$/i.test(f.name)) {
+    const sess = f.name.replace(/\.zip$/i, '');
+    for (const en of await zipEntries(f)) {
+      const base = en.name.split('/').pop();
+      if (!base || en.name.includes('__MACOSX') || base.startsWith('._') || !AUDIO_RE.test(base) || !en.size) continue;
+      cands.push({ name: base, size: en.size, session: sess, get: () => zipExtract(f, en) });
+    }
+  } else if (AUDIO_RE.test(f.name) && !f.name.startsWith('._')) {
+    cands.push({ name: f.name, size: f.size, session, get: async () => f });
+  }
+}
+async function walkEntry(entry, session, cands) {
+  if (entry.isFile) { const f = await new Promise((res, rej) => entry.file(res, rej)); await candsFromFile(f, session, cands); }
+  else if (entry.isDirectory) {
+    const reader = entry.createReader(), sess = session || entry.name;
+    let batch;
+    do { batch = await new Promise((res, rej) => reader.readEntries(res, rej)); for (const e of batch) await walkEntry(e, sess, cands); } while (batch.length);
+  }
+}
+async function startImport(getCands) {
+  const st = $('libStatus');
+  st.textContent = 'Reading files…';
+  let cands = [];
+  try { cands = await getCands(); } catch (e) { console.error(e); st.textContent = 'Could not read that: ' + e.message; return; }
+  if (!cands.length) { st.textContent = 'No audio files found there. Supported: WAV, AIFF, FLAC, MP3, M4A, OGG, or a ZIP of them.'; return; }
+  st.textContent = '';
+  openImportDialog(cands);
+}
+let pendingCands = [];
+function openImportDialog(cands) {
+  pendingCands = cands;
+  const multi = cands.length > 1;
+  cands.forEach(c => { c.type = guessType(c.name, !!c.session || multi); c.use = true; });
+  const loose = cands.filter(c => !c.session);
+  $('impSessionRow').hidden = !(loose.length > 1);
+  $('impDestRow').hidden = !cloud.on;
+  $('impDest').value = cloud.on ? 'cloud' : 'local';
+  $('impSession').value = '';
+  $('impBody').innerHTML = cands.map((c, i) => `<tr data-i="${i}"><td><input type="checkbox" class="use" checked></td><td>${escapeHtml(c.name)}${c.session ? `<div class="muted small">${escapeHtml(c.session)}</div>` : ''}</td>
+    <td><select class="ty">${TYPES.map(([v, l]) => `<option value="${v}" ${c.type === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td><td class="muted">${fmtBytes(c.size)}</td></tr>`).join('');
+  $('impBody').querySelectorAll('tr').forEach(tr => {
+    const c = cands[+tr.dataset.i];
+    tr.querySelector('.use').onchange = e => { c.use = e.target.checked; impSummary(); };
+    tr.querySelector('.ty').onchange = e => { c.type = e.target.value; impSummary(); };
+  });
+  impSummary();
+  $('importModal').hidden = false;
+}
+function impSummary() {
+  const use = pendingCands.filter(c => c.use), bytes = use.reduce((s, c) => s + c.size, 0);
+  const drums = use.filter(c => c.type === 'drums').length;
+  $('impSummary').textContent = `${use.length} file${use.length === 1 ? '' : 's'}, ${fmtBytes(bytes)}` + (drums >= 2 ? ` · ${drums} drum tracks` : '');
+  $('impBusRow').hidden = drums < 2;
+}
+async function runImport() {
+  $('importModal').hidden = true;
+  const st = $('libStatus'), use = pendingCands.filter(c => c.use);
+  const looseName = $('impSession').value.trim();
+  const mkBus = $('impBus').checked;
+  const toCloud = cloud.on && $('impDest').value === 'cloud';
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
+  let ok = 0; const failed = [], added = [];
+  for (let i = 0; i < use.length; i++) {
+    const c = use[i];
+    st.textContent = `Importing ${i + 1} of ${use.length}: ${c.name}…`;
+    try {
+      const blob = await c.get();
+      const meta = { id: newId(toCloud ? 'c' : 'u'), name: c.name, type: c.type, enabled: true, size: blob.size, added: new Date().toISOString(), session: c.session || looseName || null };
+      await analyse(meta, blob);
+      if (toCloud) {
+        const ext = (c.name.match(/\.[a-z0-9]+$/i) || [''])[0].toLowerCase();
+        meta.key = `audio/${slug(meta.session)}/${meta.id}-${slug(c.name.replace(/\.[a-z0-9]+$/i, ''))}${ext}`;
+        await cloudUpload(meta.key, blob, f => { st.textContent = `Uploading ${i + 1} of ${use.length}: ${c.name} (${Math.round(f * 100)}%)…`; });
+        meta.cloud = true;
+        userMeta.push(meta);
+        await putManifest();
+      } else {
+        await idb.putBlob(meta.id, blob);
+        await idb.putMeta(meta);
+        userMeta.push(meta);
+      }
+      added.push(meta); ok++;
+    } catch (e) { console.error(e); failed.push(c.name); }
+  }
+  if (mkBus) {
+    const bySession = {};
+    for (const m of added) if (m.session && m.type === 'drums') (bySession[m.session] ||= []).push(m);
+    for (const [sess, ms] of Object.entries(bySession)) if (ms.length >= 2) {
+      const sr = ms[0].wav ? ms[0].wav.sr : null;
+      const bus = { id: newId('bus'), name: `${sess}: drum bus`, type: 'drums', enabled: true, members: ms.map(m => m.id), session: sess, added: new Date().toISOString() };
+      if (ms.every(m => !m.wav || m.wav.sr === sr)) {
+        if (toCloud) { bus.cloud = true; userMeta.push(bus); await putManifest(); }
+        else { await idb.putMeta(bus); userMeta.push(bus); }
+      }
+    }
+  }
+  st.textContent = `${toCloud ? 'Uploaded' : 'Imported'} ${ok} file${ok === 1 ? '' : 's'}.` + (failed.length ? ` Couldn't read: ${failed.slice(0, 5).join(', ')}${failed.length > 5 ? '…' : ''}.` : '') + ' Check the types below, since the drills pick audio by type.';
+  renderLibrary(); renderSourceSel();
+}
+
+/* =====================================================================
+   Wiring
+   ===================================================================== */
+function showTab(name) {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== 'tab-' + name);
+  if (name === 'progress') renderProgress();
+  if (name === 'library') renderLibrary();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+$('playBtn').onclick = () => { Player.playing ? Player.stop() : Player.play(); };
+['A', 'B', 'D'].forEach(k => $('l' + k).onclick = () => { if ($('l' + k).disabled) return; Player.select(k); if (!Player.playing) Player.play(); });
+$('ansA').onclick = () => answer('A');
+$('ansB').onclick = () => answer('B');
+$('nextBtn').onclick = () => { if (!store.calibrated[store.settings.profile]) { openCalib(); return; } startQuestion(); };
+$('skipBtn').onclick = () => startQuestion();
+$('sourceSel').onchange = (e) => { store.settings.sourceId = e.target.value; save(); };
+$('profileSel').value = store.settings.profile;
+$('profileSel').onchange = (e) => {
+  store.settings.profile = e.target.value; save();
+  Player.stop(); q = null; state = 'idle';
+  if (!isUnlocked(SKILLS.indexOf(curSkill))) curSkill = SKILLS[0];
+  $('feedback').hidden = true; $('runDone').hidden = true;
+  renderLadder(); renderTrainer(); renderProgress();
+  if (!store.calibrated[store.settings.profile]) openCalib();
+};
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.matches('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if ($('tab-train').hidden || !$('calibModal').hidden || !$('importModal').hidden) return;
+  const k = e.key;
+  if (k === '1' || k === '2' || k === '3') { const v = { 1: 'A', 2: 'B', 3: 'D' }[k]; if (!$('l' + v).disabled) { Player.select(v); if (!Player.playing) Player.play(); } e.preventDefault(); }
+  else if (k === ' ') { if (!$('playBtn').disabled) $('playBtn').click(); e.preventDefault(); }
+  else if (k === 'Enter') {
+    e.preventDefault();
+    if (state === 'question') { if (Player.playing && (Player.current === 'A' || Player.current === 'B')) answer(Player.current); else $('status').textContent = 'Play A or B, then press Enter to pick the one you are hearing.'; }
+    else if (!$('nextBtn').disabled) $('nextBtn').click();
+  }
+});
+
+// Calibration
+let calibNode = null;
+function openCalib() { $('calibModal').hidden = false; }
+function stopCalib() { if (calibNode) { try { calibNode.stop(); } catch (e) { } calibNode = null; $('calibPlay').textContent = '▶ Play reference'; } }
+$('calibBtn').onclick = openCalib;
+$('calibPlay').onclick = () => {
+  if (calibNode) { stopCalib(); return; }
+  Player.stop();
+  ctx.resume();
+  const chs = genPinkNoise(SR, 4); finalize({ n: { chs } }, SR);
+  const b = ctx.createBuffer(2, chs[0].length, SR); b.copyToChannel(chs[0], 0); b.copyToChannel(chs[1], 1);
+  calibNode = ctx.createBufferSource(); calibNode.buffer = b; calibNode.loop = true; calibNode.connect(Player.master); calibNode.start();
+  $('calibPlay').textContent = '■ Stop';
+};
+$('calibDone').onclick = () => { stopCalib(); $('calibModal').hidden = true; store.calibrated[store.settings.profile] = true; save(); };
+
+// Library drag and drop
+const drop = $('drop');
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => {
+  // Grab the entries now: the browser clears the drop data once this handler returns
+  const entries = [...(e.dataTransfer.items || [])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  const files = [...e.dataTransfer.files];
+  startImport(async () => {
+    const cands = [];
+    if (entries.length) for (const en of entries) await walkEntry(en, null, cands);
+    else for (const f of files) await candsFromFile(f, null, cands);
+    return cands;
+  });
+});
+$('fileIn').onchange = e => { const files = [...e.target.files]; e.target.value = ''; startImport(async () => { const c = []; for (const f of files) await candsFromFile(f, null, c); return c; }); };
+$('folderIn').onchange = e => {
+  const files = [...e.target.files]; e.target.value = '';
+  startImport(async () => { const c = []; for (const f of files) await candsFromFile(f, (f.webkitRelativePath || '').split('/')[0] || null, c); return c; });
+};
+$('impCancel').onclick = () => { $('importModal').hidden = true; pendingCands = []; };
+$('impGo').onclick = () => runImport();
+$('impAll').onchange = e => { pendingCands.forEach(c => c.use = e.target.checked); $('impBody').querySelectorAll('.use').forEach(x => x.checked = e.target.checked); impSummary(); };
+// Avoid the browser opening a file dropped outside the drop zone
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => e.preventDefault());
+
+// Settings
+$('loopSec').value = store.settings.loopSeconds;
+$('loopSec').onchange = e => { store.settings.loopSeconds = clamp(+e.target.value || 5, 3, 12); e.target.value = store.settings.loopSeconds; save(); };
+$('autoPlay').checked = store.settings.autoPlay;
+$('autoPlay').onchange = e => { store.settings.autoPlay = e.target.checked; save(); };
+$('unlockAll').checked = store.settings.unlockAll;
+$('unlockAll').onchange = e => { store.settings.unlockAll = e.target.checked; save(); renderLadder(); };
+$('exportBtn').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(store, null, 1)], { type: 'application/json' }));
+  a.download = `ear-trainer-progress-${todayKey()}.json`; a.click();
+};
+$('importIn').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const d = JSON.parse(await f.text()); if (!d.profiles) throw new Error('not a progress file'); store = Object.assign(defaultStore(), d); save(); location.reload(); }
+  catch (err) { alert('Could not import: ' + err.message); }
+};
+$('resetBtn').onclick = () => {
+  if (!confirm('Erase all scores for ' + store.settings.profile + '?')) return;
+  store.profiles[store.settings.profile] = { skills: {} }; save(); q = null; state = 'idle'; curSkill = SKILLS[0];
+  renderLadder(); renderTrainer();
+};
+
+async function boot() {
+  builtins = genBuiltins(SR);
+  try { await idb.open(); userMeta = (await idb.allMeta()) || []; }
+  catch (e) { console.warn('IndexedDB unavailable, own files will not be saved', e); $('libStatus').textContent = 'This browser blocked local storage for files, so your own files cannot be saved here.'; }
+  await cloudInit();
+  renderSourceSel(); renderLadder(); renderTrainer(); renderToday();
+  requestAnimationFrame(drawMeter);
+  window.__ready = true;
+}
+boot();
+// Exposed for testing in the console
+window.ET = { cloud, userMeta: () => userMeta, guessType, zipEntries, parseWav, SKILLS, renderComp, renderDry, finalize, lufs, grStats, pickSegment, stepRun, newRun, runThreshold, Player, store: () => store, state: () => state, q: () => q, answer, startQuestion };
+</script>
+</body>
+</html>

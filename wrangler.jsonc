@@ -1,0 +1,23 @@
+{
+  // Cloudflare Worker that serves the ear trainer and its private audio library
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ear-trainer",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "r2_buckets": [
+    { "binding": "AUDIO", "bucket_name": "ear-trainer-audio" }
+  ],
+  "vars": {
+    // Fill these in after turning on Cloudflare Access for this Worker (see README).
+    // Until both are set, the audio API stays locked and the app works with local files only.
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": "",
+    // Optional extra check on top of the Access policy: comma-separated emails
+    "ALLOWED_EMAILS": ""
+  }
+}

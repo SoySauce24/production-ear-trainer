@@ -1,0 +1,14 @@
+{
+  "name": "ear-trainer",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Ear training for audio engineers: compression first. Static app plus a Cloudflare Worker for a private R2 audio library.",
+  "scripts": {
+    "dev": "wrangler dev --var DEV_NO_AUTH:true",
+    "deploy": "wrangler deploy",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.40.0"
+  }
+}
