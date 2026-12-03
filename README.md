@@ -13,6 +13,26 @@ It runs as one Cloudflare Worker on the **free Workers plan, with no card needed
 - **Library:** drop songs, stems, a folder, or a Cambridge-MT ZIP. You choose which stems to keep, set their types (drums, bass, vocal, full mix, other), and choose whether they go to your private cloud library or stay in this browser. A session with two or more drum tracks also gets a **drum bus** source, which sums the drum tracks.
 - WAV files are read a few seconds at a time with HTTP Range requests, so long songs and big sessions never have to be downloaded in full.
 
+## Live Board Trainer
+
+Switch to **Live board** at the top of the app. It's a separate section with its own files, so the ear trainer stays as it was:
+
+- `public/board/core.js`: the shared mixer model, show sheets, question templates, the route solver, stats and spaced repetition. No DOM, so `npm test` checks it in Node.
+- `public/board/app.js` and `board.css`: the interface. They load only the first time you open Live board.
+- `public/board/boards/sq7.js`, `dm7.js`, `generic.js`: one clickable mockup per desk, loaded only when you pick it. The SQ-7 and DM7 layouts are close approximations based on the public manuals, not copies of the manufacturers' artwork.
+
+What's in it:
+
+- **Practice:** prompts like "the drummer wants more bass in the drum fill" that you answer by clicking through the mockup. Every question is timed. You get your move count against the shortest route, and the route itself when you took a longer way. If you move the wrong control on the way (say, a house fader instead of a send), it tells you.
+- **Tiers:** 1 Navigate, 2 Route & adjust, 3 Live pressure. A tier unlocks when your median time over your last 8 correct answers in the tier below is under 8 s (tier 2) or 14 s (tier 3). Stats > Unlock every tier skips that.
+- **Spaced repetition:** each question type moves between five boxes. Misses and slow answers come up more often.
+- **Pre-gig cram:** five minutes on the board you pick, weighted toward your weak spots, with a summary at the end.
+- **Patching drills:** drag-to-patch input patch, output patch and DCA groups from a stage plot.
+- **Concepts:** the ideas every desk shares and what each brand calls them, plus a timed terminology quiz.
+- **Stats:** per board and question type: best, average, accuracy, longer routes, and cram history. Everything is stored in this browser (`localStorage`, key `liveBoard.v1`).
+
+To add a board later, copy `public/board/boards/generic.js`, change its layout, `terms` and `io` names, and add it to `LB.BOARD_LIST` in `core.js`. The solver finds routes from whatever your mockup draws, so questions work on a new board without extra code, and `test/board.test.mjs` will check every question type on it.
+
 ## One-time Cloudflare setup (free, no card)
 
 The KV namespace `ear-trainer-audio` already exists in your account, and its id is in `wrangler.jsonc`.
@@ -44,7 +64,7 @@ When the Access settings are filled in, the Worker uses Access instead of the pa
 ```sh
 npm install
 npm run dev     # wrangler dev at http://localhost:8787 with local KV, sign-in check bypassed
-npm test        # sign-in, KV storage and Access token tests
+npm test        # sign-in, KV storage and Access token tests, plus a route check for every Live Board question on every board
 ```
 
 `npm run dev` sets `DEV_NO_AUTH=true` for the local server only. Never set it on the deployed Worker. To try the password sign-in locally, put `APP_PASSWORD="..."` in a `.dev.vars` file (it's gitignored) and run `npx wrangler dev`.

@@ -82,11 +82,21 @@
   tr.grp td { background: var(--card2); }
   .status { font-size: 13px; color: var(--muted); min-height: 18px; }
   @media (max-width: 860px) { .train-grid { grid-template-columns: 1fr; } }
+  /* Ear training / Live board switch. The Live Board Trainer has its own files in board/ and loads on first use. */
+  .modesw { display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 3px; margin-right: 8px; }
+  .modesw button { background: none; border: 0; color: var(--muted); padding: 6px 12px; border-radius: 7px; cursor: pointer; font: inherit; font-weight: 600; }
+  .modesw button.active { background: var(--accent); color: #0d1320; }
+  .modesw button[data-mode=board].active { background: #ffb347; color: #1d1300; }
+  body.mode-board nav, body.mode-board .today, body.mode-board #profileLbl, body.mode-board #calibBtn { display: none; }
 </style>
 </head>
 <body>
 <header>
   <h1>Ear Trainer</h1>
+  <div class="modesw" role="tablist" aria-label="Section">
+    <button data-mode="ear" class="active">Ear training</button>
+    <button data-mode="board">Live board</button>
+  </div>
   <nav>
     <button data-tab="train" class="active">Train</button>
     <button data-tab="progress">Progress</button>
@@ -97,7 +107,7 @@
   <div class="today" title="Time spent answering questions today">
     Today <span id="todayMin">0</span> / 30 min <div class="bar"><div id="todayBar"></div></div>
   </div>
-  <label class="small muted">Listening on
+  <label class="small muted" id="profileLbl">Listening on
     <select id="profileSel">
       <option value="headphones">Headphones</option>
       <option value="monitors">Monitors</option>
@@ -206,6 +216,11 @@
     <div class="setting"><label>Progress backup</label><button class="btn" id="exportBtn">Export</button><label class="btn" style="min-width:0">Import<input type="file" id="importIn" accept=".json,application/json" hidden></label></div>
     <div class="setting"><label>Reset</label><button class="btn" id="resetBtn">Reset progress for this listening setup</button></div>
   </div>
+</section>
+
+<!-- LIVE BOARD TRAINER (separate files in board/, loaded on first use) -->
+<section id="tab-board" hidden>
+  <div class="muted" id="boardLoading">Loading the Live Board Trainer…</div>
 </section>
 </main>
 
@@ -1442,6 +1457,34 @@ async function runImport() {
 /* =====================================================================
    Wiring
    ===================================================================== */
+/* Ear training vs. Live board. The board trainer lives in board/*.js and board/board.css and is only fetched when opened. */
+const BOARD_VERSION = '1';
+let boardLoad = null;
+function loadBoardTrainer() {
+  if (boardLoad) return boardLoad;
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'board/board.css?v=' + BOARD_VERSION; document.head.appendChild(css);
+  const js = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src + '?v=' + BOARD_VERSION; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(s); });
+  boardLoad = js('board/core.js').then(() => { window.LB.VERSION = BOARD_VERSION; return js('board/app.js'); })
+    .catch(err => { boardLoad = null; throw err; });
+  return boardLoad;
+}
+function setMode(mode) {
+  const board = mode === 'board';
+  document.body.classList.toggle('mode-board', board);
+  document.querySelectorAll('.modesw button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  document.title = board ? 'Live Board Trainer' : 'Ear Trainer: Compression';
+  try { localStorage.setItem('et.mode', mode); } catch (e) {}
+  if (board) {
+    if (Player.playing) Player.stop();
+    document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== 'tab-board');
+    loadBoardTrainer().then(() => window.LB.app.mount($('tab-board')))
+      .catch(err => { $('tab-board').innerHTML = '<div class="card">The Live Board Trainer could not load: ' + err.message + '. Check your connection and reload.</div>'; });
+  } else {
+    showTab((document.querySelector('nav button.active') || {}).dataset?.tab || 'train');
+  }
+}
+document.querySelectorAll('.modesw button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+
 function showTab(name) {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== 'tab-' + name);
@@ -1562,6 +1605,7 @@ async function boot() {
   await cloudInit();
   renderSourceSel(); renderLadder(); renderTrainer(); renderToday();
   requestAnimationFrame(drawMeter);
+  try { if (localStorage.getItem('et.mode') === 'board') setMode('board'); } catch (e) {}
   window.__ready = true;
 }
 boot();
