@@ -17,7 +17,7 @@ It runs as one Cloudflare Worker on the **free Workers plan, with no card needed
 
 The KV namespace `ear-trainer-audio` already exists in your account, and its id is in `wrangler.jsonc`.
 
-1. **Deploy from GitHub.** In the Cloudflare dashboard, go to Workers & Pages, choose Create, then Import a repository, and pick this repo. Leave the build command empty and keep the deploy command as `npx wrangler deploy`. From then on, every push to `main` redeploys. The app runs at `https://ear-trainer.<your-subdomain>.workers.dev`.
+1. **Deploy from GitHub.** In the Cloudflare dashboard, go to Workers & Pages, choose Create, then Import a repository, and pick this repo. Leave the build command empty and keep the deploy command as `npx wrangler deploy`. From then on, every push to `main` redeploys. The app runs at `https://production-ear-trainer.<your-subdomain>.workers.dev`.
 2. **Set your password.** On the Worker, go to Settings, then Variables and Secrets, and add a **Secret** named `APP_PASSWORD`. Make it at least 12 characters; a long passphrase is best. The password never goes in the repo.
 3. Open the site, go to the Library tab, and sign in. You stay signed in for 180 days on that browser. Changing the password signs every browser out.
 
