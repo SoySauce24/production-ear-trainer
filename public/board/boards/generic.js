@@ -31,19 +31,19 @@ function strip(e, nav, mix) {
     const c = mix.ch[e.id];
     const sof = nav.sof;
     return K.strip({
-      num: e.n, name: e.name, tag: sof ? 'AUX ' + sof.slice(2) : '', cls: (sof ? 'sof' : '') + (nav.sel === e.id ? ' selected' : ''), views,
+      color: LB.colorOf(e), num: e.n, name: e.name, tag: sof ? 'AUX ' + sof.slice(2) : '', cls: (sof ? 'sof' : '') + (nav.sel === e.id ? ' selected' : ''), views,
       keys: K.key('sel:' + e.id, 'SEL', nav.sel === e.id) + K.tog('cue:' + e.id, c.cue, 'PFL', { cls: 'pfl' }) + K.tog('mute:' + e.id, c.mute, 'MUTE', { cls: 'mute' }),
       ctl: sof ? `send:${e.id}:${sof}` : 'fader:' + e.id, v: sof ? c.sends[sof].lvl : c.fader, lab: e.name,
     });
   }
   if (e.kind === 'mx') {
     const x = mix.mx[e.id];
-    return K.strip({ num: 'AUX ' + e.n, name: e.name, cls: 'out' + (nav.sel === e.id ? ' selected' : ''), views,
+    return K.strip({ color: LB.colorOf(e), num: 'AUX ' + e.n, name: e.name, cls: 'out' + (nav.sel === e.id ? ' selected' : ''), views,
       keys: K.key('sel:' + e.id, 'SEL', nav.sel === e.id) + K.tog('cue:' + e.id, x.cue, 'PFL', { cls: 'pfl' }) + K.tog('mute:' + e.id, x.mute, 'MUTE', { cls: 'mute' }),
       ctl: 'fader:' + e.id, v: x.fader, lab: e.name });
   }
   const d = mix.dca[e.id];
-  return K.strip({ num: 'DCA ' + e.n, name: e.name, cls: 'dca', views,
+  return K.strip({ color: LB.colorOf(e), num: 'DCA ' + e.n, name: e.name, cls: 'dca', views,
     keys: K.deco('SEL') + K.deco('PFL') + K.tog('mute:' + e.id, d.mute, 'MUTE', { cls: 'mute' }),
     ctl: 'fader:' + e.id, v: d.fader, lab: e.name });
 }

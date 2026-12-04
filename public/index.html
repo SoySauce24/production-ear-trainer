@@ -5,94 +5,156 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ear Trainer: Compression</title>
 <style>
+  /* Palette: a deep blue-grey base with one blue accent for ear training (amber for the live board).
+     A is always blue and B always orange, everywhere they appear. Text colours meet WCAG AA on the cards. */
   :root {
-    --bg: #14161b; --card: #1e222a; --card2: #262b35; --line: #333a47;
-    --text: #e8ebf0; --muted: #9aa3b2; --accent: #7cb2ff;
-    --a: #6aa9ff; --b: #ffb35c; --dry: #b9c0cc; --ok: #4cc38a; --bad: #ff6b6b;
+    --bg: #0e1015; --bg2: #12151b; --card: #181c24; --card2: #212732; --card3: #2a313e; --line: #2b3240; --line2: #3a4354;
+    --text: #edf0f5; --muted: #a2abba; --faint: #737d8e; --accent: #6ea8ff; --accent2: #4d8ff5; --accent-soft: #6ea8ff1f;
+    --a: #5ea2ff; --b: #ffa94d; --dry: #b4bccb; --ok: #3ccf8e; --bad: #ff6b6b; --warn: #ffb547;
+    --radius: 14px; --shadow: 0 1px 0 #ffffff08 inset, 0 8px 24px #0006;
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-  header h1 { font-size: 18px; margin: 0 12px 0 0; font-weight: 650; }
-  nav { display: flex; gap: 4px; }
-  nav button { background: none; border: 0; color: var(--muted); padding: 8px 12px; border-radius: 8px; cursor: pointer; font: inherit; }
-  nav button.active { background: var(--card2); color: var(--text); }
+  html { background: var(--bg); }
+  body { margin: 0; min-height: 100vh; background: radial-gradient(1200px 500px at 70% -200px, #1c2a44 0%, transparent 70%), var(--bg); color: var(--text); font: 15.5px/1.55 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  body.mode-board { background: radial-gradient(1200px 500px at 70% -200px, #3a2a14 0%, transparent 70%), var(--bg); }
+  ::selection { background: #6ea8ff55; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* header */
+  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px; padding: 10px 24px; border-bottom: 1px solid var(--line); flex-wrap: wrap; background: #0e1015d9; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  header h1 { font-size: 17px; margin: 0 8px 0 0; font-weight: 700; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  header h1 .logo { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg, #6ea8ff, #8b6cff); display: grid; place-items: center; box-shadow: 0 4px 12px #6ea8ff40; }
+  body.mode-board header h1 .logo { background: linear-gradient(135deg, #ffc061, #ff8a3d); box-shadow: 0 4px 12px #ffb54740; }
+  nav { display: flex; gap: 2px; }
+  nav button { background: none; border: 0; color: var(--muted); padding: 8px 14px; border-radius: 9px; cursor: pointer; font: inherit; font-weight: 550; transition: color .12s, background .12s; }
+  nav button:hover:not(.active) { color: var(--text); background: var(--card); }
+  nav button.active { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px #6ea8ff40; }
   .spacer { flex: 1; }
-  .today { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
-  .today .bar { width: 120px; height: 6px; background: var(--card2); border-radius: 3px; overflow: hidden; }
-  .today .bar div { height: 100%; background: var(--ok); width: 0; }
-  select, input[type=number] { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; }
-  button.btn { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; }
-  button.btn:hover:not(:disabled) { border-color: var(--accent); }
-  button.btn:disabled { opacity: .4; cursor: default; }
-  button.primary { background: var(--accent); color: #0d1320; border-color: var(--accent); font-weight: 600; }
-  main { padding: 20px; max-width: 1200px; margin: 0 auto; }
+  .today { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .today b { color: var(--text); font-weight: 650; }
+  .today .bar { width: 110px; height: 6px; background: var(--card2); border-radius: 3px; overflow: hidden; }
+  .today .bar div { height: 100%; background: linear-gradient(90deg, #2fb87a, var(--ok)); width: 0; border-radius: 3px; transition: width .4s; }
+
+  /* form controls */
+  select, input[type=number], input[type=password], input[type=text], input:not([type]) { background: var(--card2); color: var(--text); border: 1px solid var(--line2); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 14px; }
+  select { padding-right: 28px; -webkit-appearance: none; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23a2abba' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; cursor: pointer; }
+  select:hover, input:hover { border-color: #4a5468; }
+  input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; vertical-align: middle; cursor: pointer; }
+  button.btn, label.btn { background: var(--card2); color: var(--text); border: 1px solid var(--line2); border-radius: 9px; padding: 8px 15px; font: inherit; font-size: 14.5px; font-weight: 550; cursor: pointer; transition: border-color .12s, background .12s, transform .05s; display: inline-block; }
+  button.btn:hover:not(:disabled), label.btn:hover { border-color: var(--accent); background: var(--card3); }
+  button.btn:active:not(:disabled) { transform: translateY(1px); }
+  button.btn:disabled { opacity: .38; cursor: default; }
+  button.primary { background: linear-gradient(180deg, #7db2ff, var(--accent2)); color: #071226; border-color: transparent; font-weight: 700; box-shadow: 0 4px 14px #4d8ff533; }
+  button.primary:hover:not(:disabled) { background: linear-gradient(180deg, #92bfff, #5b9bff); border-color: transparent; }
+  body.mode-board button.primary { background: linear-gradient(180deg, #ffc56b, #f39a2c); color: #1d1300; box-shadow: 0 4px 14px #ffb54733; }
+  main { padding: 24px; max-width: 1240px; margin: 0 auto; }
   section[hidden], [hidden] { display: none !important; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
-  .train-grid { display: grid; grid-template-columns: 280px 1fr; gap: 20px; align-items: start; }
-  .ladder { display: flex; flex-direction: column; gap: 8px; }
-  .step { padding: 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); cursor: pointer; }
-  .step.active { border-color: var(--accent); background: var(--card2); }
-  .step.locked { opacity: .45; cursor: not-allowed; }
-  .step .t { font-weight: 600; }
-  .step .s { color: var(--muted); font-size: 13px; }
+  .card { background: linear-gradient(180deg, #1b2029, var(--card)); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
+  h2 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -.015em; }
   .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  h2 { margin: 0; font-size: 20px; }
-  .badge { background: var(--card2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 13px; color: var(--muted); }
+  .badge { background: var(--card2); border: 1px solid var(--line2); border-radius: 999px; padding: 2px 10px; font-size: 12.5px; color: var(--muted); font-weight: 550; }
+  .badge:empty { display: none; }
   .muted { color: var(--muted); }
-  .small { font-size: 13px; }
-  .question { font-size: 18px; margin: 16px 0 12px; font-weight: 600; }
-  .listen { display: flex; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
-  .lbtn { min-width: 110px; padding: 14px 18px; font-size: 16px; border-radius: 10px; border: 2px solid var(--line); background: var(--card2); color: var(--text); cursor: pointer; font-weight: 600; }
-  .lbtn.on[data-k=A] { border-color: var(--a); box-shadow: 0 0 0 3px #6aa9ff33; }
-  .lbtn.on[data-k=B] { border-color: var(--b); box-shadow: 0 0 0 3px #ffb35c33; }
-  .lbtn.on[data-k=D] { border-color: var(--dry); }
+  .small { font-size: 13.5px; }
+  .eyebrow { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  kbd { background: var(--card2); border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 5px; padding: 0 6px; font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); }
+
+  /* train */
+  .train-grid { display: grid; grid-template-columns: 290px 1fr; gap: 24px; align-items: start; }
+  .ladder { display: flex; flex-direction: column; gap: 8px; }
+  .step { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); cursor: pointer; transition: border-color .12s, background .12s; position: relative; }
+  .step:hover:not(.locked) { border-color: var(--line2); background: var(--card2); }
+  .step .n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--card3); color: var(--muted); margin-top: 1px; }
+  .step.done .n { background: #3ccf8e26; color: var(--ok); }
+  .step.active { border-color: var(--accent); background: linear-gradient(90deg, #6ea8ff17, var(--card2)); box-shadow: inset 3px 0 0 var(--accent); }
+  .step.active .n { background: var(--accent); color: #071226; }
+  .step.locked { opacity: .5; cursor: not-allowed; }
+  .step .t { font-weight: 650; }
+  .step .s { color: var(--muted); font-size: 13px; line-height: 1.4; margin-top: 2px; }
+  .trainer { padding: 22px 24px; }
+  .trainer .desc { margin-top: 8px; max-width: 760px; }
+  .question { font-size: 20px; margin: 18px 0 14px; font-weight: 650; letter-spacing: -.01em; line-height: 1.35; }
+  .listen { display: flex; gap: 10px; margin: 10px 0; flex-wrap: wrap; align-items: stretch; }
+  #playBtn { min-width: 120px; font-size: 16px; border-radius: 12px; }
+  .lbtn { --k: var(--dry); min-width: 112px; padding: 12px 18px 10px; font-size: 20px; line-height: 1.1; border-radius: 12px; border: 1px solid var(--line2); border-top: 3px solid var(--k); background: var(--card2); color: var(--text); cursor: pointer; font-weight: 750; transition: box-shadow .12s, background .12s; }
+  .lbtn[data-k=A] { --k: var(--a); } .lbtn[data-k=B] { --k: var(--b); }
+  .lbtn[data-k=A], .tagA { color: var(--a); } .lbtn[data-k=B], .tagB { color: var(--b); }
+  .tagA, .tagB { font-weight: 700; }
+  .lbtn:hover:not(:disabled) { background: var(--card3); }
+  .lbtn.on { border-color: var(--k); background: color-mix(in srgb, var(--k) 16%, var(--card2)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--k) 25%, transparent), 0 6px 18px color-mix(in srgb, var(--k) 25%, transparent); }
   .lbtn:disabled { opacity: .35; cursor: default; }
-  .lbtn .sub { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
-  #playBtn { min-width: 110px; }
-  canvas#meter { width: 100%; height: 150px; background: #171a20; border-radius: 10px; border: 1px solid var(--line); display: block; margin: 8px 0; }
-  .answer { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
-  .answer .btn { padding: 12px 22px; font-size: 16px; }
-  #feedback { margin-top: 14px; padding: 14px; border-radius: 10px; background: var(--card2); border-left: 4px solid var(--muted); }
-  #feedback.ok { border-left-color: var(--ok); }
-  #feedback.bad { border-left-color: var(--bad); }
+  .lbtn .sub { display: block; font-size: 11.5px; font-weight: 500; color: var(--faint); margin-top: 4px; letter-spacing: .02em; }
+  canvas#meter { width: 100%; height: 150px; background: linear-gradient(180deg, #10141b, #0c0f14); border-radius: 12px; border: 1px solid var(--line); display: block; margin: 12px 0; }
+  .answer { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
+  .answer .btn { padding: 11px 22px; font-size: 16px; }
+  #ansA, #ansB { min-width: 72px; font-weight: 750; font-size: 18px; }
+  #ansA { color: var(--a); } #ansB { color: var(--b); }
+  #ansA:hover:not(:disabled) { border-color: var(--a); } #ansB:hover:not(:disabled) { border-color: var(--b); }
+  #feedback { margin-top: 16px; padding: 16px 18px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); border-left: 4px solid var(--muted); }
+  #feedback.ok { border-left-color: var(--ok); background: linear-gradient(90deg, #3ccf8e14, var(--card2) 50%); }
+  #feedback.bad { border-left-color: var(--bad); background: linear-gradient(90deg, #ff6b6b14, var(--card2) 50%); }
   #feedback .head { font-weight: 700; font-size: 17px; margin-bottom: 6px; }
-  #feedback table { border-collapse: collapse; margin: 8px 0; font-size: 13.5px; }
-  #feedback td, #feedback th { padding: 4px 12px 4px 0; text-align: left; }
-  .tagA { color: var(--a); font-weight: 700; } .tagB { color: var(--b); font-weight: 700; }
-  .keys { margin-top: 14px; font-size: 12.5px; color: var(--muted); }
-  kbd { background: var(--card2); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 12px; }
-  .runbox { margin-top: 14px; padding: 14px; border-radius: 10px; background: #1b2a22; border: 1px solid #2c5a41; }
-  .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
-  .skillcard .big { font-size: 26px; font-weight: 700; }
-  .skillcard.focus { border-color: var(--b); }
-  .pbar { height: 6px; background: var(--card2); border-radius: 3px; overflow: hidden; margin: 8px 0; }
-  .pbar div { height: 100%; background: var(--accent); }
-  .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 28px; text-align: center; color: var(--muted); margin-bottom: 16px; }
-  .drop.over { border-color: var(--accent); color: var(--text); }
+  #feedback.ok .head { color: #6ee0aa; } #feedback.bad .head { color: #ff9b9b; }
+  #feedback table { border-collapse: collapse; margin: 8px 0; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  #feedback td, #feedback th { padding: 5px 14px 5px 0; text-align: left; border-bottom: 1px solid var(--line); }
+  #feedback th { color: var(--muted); font-weight: 600; font-size: 12.5px; }
+  .keys { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); line-height: 1.9; }
+  .runbox { margin-top: 16px; padding: 16px 18px; border-radius: 12px; background: linear-gradient(90deg, #3ccf8e1a, #3ccf8e08); border: 1px solid #2c6b4e; }
+  .status { font-size: 13.5px; color: var(--muted); min-height: 20px; margin-top: 6px; }
+
+  /* progress */
+  .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+  .skillcard .big { font-size: 30px; font-weight: 750; letter-spacing: -.02em; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .skillcard.focus { border-color: #ffa94d88; box-shadow: var(--shadow), inset 0 3px 0 var(--b); }
+  .skillcard svg { display: block; max-width: 100%; height: auto; }
+  .pbar { height: 6px; background: var(--card3); border-radius: 3px; overflow: hidden; margin: 10px 0 8px; }
+  .pbar div { height: 100%; background: linear-gradient(90deg, var(--accent2), var(--accent)); border-radius: 3px; }
+
+  /* library */
+  .drop { border: 2px dashed var(--line2); border-radius: var(--radius); padding: 30px 24px; text-align: center; color: var(--muted); margin-bottom: 16px; background: #ffffff03; transition: border-color .15s, background .15s; }
+  .drop::before { content: ''; display: block; width: 40px; height: 40px; margin: 0 auto 10px; border-radius: 12px; background: var(--accent-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%236ea8ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V4M7 9l5-5 5 5M4 20h16'/%3E%3C/svg%3E") center no-repeat; }
+  .drop.over { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
   table.lib { width: 100%; border-collapse: collapse; }
-  table.lib td, table.lib th { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; font-size: 14px; }
-  .setting { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-  .setting label { min-width: 220px; }
-  .modal { position: fixed; inset: 0; background: #000a; display: flex; align-items: center; justify-content: center; z-index: 10; }
+  table.lib td, table.lib th { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; font-size: 14px; }
+  table.lib th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); font-weight: 700; }
+  table.lib tbody tr:not(.grp):hover td { background: #ffffff05; }
+  tr.grp td { background: var(--card2); border-bottom-color: var(--line2); }
+  .libwrap { padding: 6px 8px; }
+  .pick { color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  details > summary { list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before { content: '▸'; display: inline-block; margin-right: 8px; color: var(--muted); transition: transform .15s; }
+  details[open] > summary::before { transform: rotate(90deg); }
+
+  /* settings */
+  .setting { display: flex; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .setting:last-child { border-bottom: 0; }
+  .setting label:first-child { min-width: 260px; font-weight: 550; }
+
+  /* modals */
+  .modal { position: fixed; inset: 0; background: #05070acc; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
   .modal[hidden] { display: none; }
-  .modal .card { max-width: 520px; }
-  a { color: var(--accent); }
-  .pick { color: var(--accent); cursor: pointer; text-decoration: underline; }
-  tr.grp td { background: var(--card2); }
-  .status { font-size: 13px; color: var(--muted); min-height: 18px; }
-  @media (max-width: 860px) { .train-grid { grid-template-columns: 1fr; } }
+  .modal .card { max-width: 540px; box-shadow: 0 24px 60px #000c; }
+  .modal h2 { margin-bottom: 8px; }
+
+  .section-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+  .lead { color: var(--muted); max-width: 760px; margin: 4px 0 18px; }
+  @media (max-width: 900px) { .train-grid { grid-template-columns: 1fr; } main { padding: 16px; } header { position: static; padding: 10px 14px; } .today .bar { width: 70px; } }
+
   /* Ear training / Live board switch. The Live Board Trainer has its own files in board/ and loads on first use. */
-  .modesw { display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 3px; margin-right: 8px; }
-  .modesw button { background: none; border: 0; color: var(--muted); padding: 6px 12px; border-radius: 7px; cursor: pointer; font: inherit; font-weight: 600; }
-  .modesw button.active { background: var(--accent); color: #0d1320; }
-  .modesw button[data-mode=board].active { background: #ffb347; color: #1d1300; }
+  .modesw { display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 11px; padding: 3px; margin-right: 6px; }
+  .modesw button { background: none; border: 0; color: var(--muted); padding: 6px 13px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 14.5px; font-weight: 650; transition: color .12s, background .12s; }
+  .modesw button:hover:not(.active) { color: var(--text); }
+  .modesw button.active { background: var(--accent); color: #071226; }
+  .modesw button[data-mode=board].active { background: var(--warn); color: #1d1300; }
   body.mode-board nav, body.mode-board .today, body.mode-board #profileLbl, body.mode-board #calibBtn { display: none; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Ear Trainer</h1>
+  <h1><span class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#071226" stroke-width="2.4" stroke-linecap="round"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2"/></svg></span>Ear Trainer</h1>
   <div class="modesw" role="tablist" aria-label="Section">
     <button data-mode="ear" class="active">Ear training</button>
     <button data-mode="board">Live board</button>
@@ -105,7 +167,7 @@
   </nav>
   <div class="spacer"></div>
   <div class="today" title="Time spent answering questions today">
-    Today <span id="todayMin">0</span> / 30 min <div class="bar"><div id="todayBar"></div></div>
+    Today <b><span id="todayMin">0</span> / 30 min</b> <div class="bar"><div id="todayBar"></div></div>
   </div>
   <label class="small muted" id="profileLbl">Listening on
     <select id="profileSel">
@@ -121,11 +183,11 @@
 <section id="tab-train">
   <div class="train-grid">
     <div>
-      <div class="muted small" style="margin-bottom:8px">Compression ladder</div>
+      <div class="eyebrow" style="margin:4px 0 10px">Compression ladder</div>
       <div class="ladder" id="ladder"></div>
-      <div class="muted small" style="margin-top:12px">Each step unlocks once the step before it has a measured threshold. Lower thresholds mean sharper ears.</div>
+      <div class="muted small" style="margin-top:14px;line-height:1.5">Each step unlocks once the step before it has a measured threshold. Lower thresholds mean sharper ears.</div>
     </div>
-    <div class="card">
+    <div class="card trainer">
       <div class="row">
         <h2 id="skillTitle">Compressed or not</h2>
         <span class="badge" id="levelBadge"></span>
@@ -134,7 +196,7 @@
           <select id="sourceSel"></select>
         </label>
       </div>
-      <div class="muted small" id="skillDesc" style="margin-top:6px"></div>
+      <div class="muted desc" id="skillDesc"></div>
       <div class="muted small" id="runMeta" style="margin-top:6px"></div>
       <div class="question" id="questionText">Press Start to begin.</div>
       <div class="listen">
@@ -162,14 +224,15 @@
 
 <!-- PROGRESS -->
 <section id="tab-progress" hidden>
-  <div class="row" style="margin-bottom:14px"><h2>Your thresholds</h2><span class="badge" id="progProfile"></span></div>
-  <p class="muted small">Each finished run measures the smallest change you can reliably hear. Lower is better. The chart shows every run, oldest on the left.</p>
+  <div class="section-head"><h2>Your thresholds</h2><span class="badge" id="progProfile"></span></div>
+  <p class="lead">Each finished run measures the smallest change you can reliably hear. Lower is better. The chart shows every run, oldest on the left.</p>
   <div class="grid-cards" id="progCards"></div>
 </section>
 
 <!-- LIBRARY -->
 <section id="tab-library" hidden>
-  <h2 style="margin-bottom:12px">Audio library</h2>
+  <div class="section-head"><h2>Audio library</h2></div>
+  <p class="lead">Your own songs and stems make the best training material. Everything is loudness-matched before you hear it.</p>
   <div class="drop" id="drop">
     Drop songs, stems, a folder of stems, or a Cambridge-MT <b>ZIP</b> here, or <label class="pick">choose files<input type="file" id="fileIn" multiple accept="audio/*,.wav,.aif,.aiff,.flac,.mp3,.m4a,.ogg,.zip" hidden></label> or <label class="pick">choose a folder<input type="file" id="folderIn" webkitdirectory multiple hidden></label>.
     <div class="small" style="margin-top:8px">ZIPs are unpacked in the browser. You pick which stems to keep and their types before anything is saved.</div>
@@ -177,7 +240,7 @@
   <div class="status" id="libStatus"></div>
   <div class="small muted" id="cloudStatus"></div>
   <div class="row" id="loginBox" hidden style="margin:8px 0">
-    <input type="password" id="loginPw" placeholder="Library password" autocomplete="current-password" style="background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;min-width:240px">
+    <input type="password" id="loginPw" placeholder="Library password" autocomplete="current-password" style="min-width:240px">
     <button class="btn primary" id="loginBtn">Sign in</button>
   </div>
   <div class="row" style="margin-bottom:10px"><div class="small muted" id="libStorage"></div><div class="spacer"></div><button class="btn" id="logoutBtn" hidden style="padding:3px 10px">Sign out</button></div>
@@ -199,15 +262,18 @@
       </tbody>
     </table>
   </details>
+  <div class="card libwrap">
   <table class="lib">
     <thead><tr><th>Use</th><th>Name</th><th>Type</th><th>Length</th><th></th></tr></thead>
     <tbody id="libBody"></tbody>
   </table>
+  </div>
 </section>
 
 <!-- SETTINGS -->
 <section id="tab-settings" hidden>
-  <h2 style="margin-bottom:12px">Settings</h2>
+  <div class="section-head"><h2>Settings</h2></div>
+  <p class="lead">These apply to the ear-training drills on this device.</p>
   <div class="card">
     <div class="setting"><label for="loopSec">Clip length for your files (seconds)</label><input type="number" id="loopSec" min="3" max="12" step="1"></div>
     <div class="setting"><label for="autoPlay">Keep playing into the next question</label><input type="checkbox" id="autoPlay"></div>
@@ -229,7 +295,7 @@
     <h2>Import audio</h2>
     <p class="small muted">Untick anything you don't want, and check each type. The attack drill uses drums, the release drill uses bass and vocals, and the other drills use everything.</p>
     <div class="setting" id="impDestRow"><label for="impDest">Save to</label><select id="impDest"><option value="cloud">My private cloud library (every device)</option><option value="local">This browser only</option></select></div>
-    <div class="setting" id="impSessionRow"><label for="impSession">Group these as a session (optional)</label><input id="impSession" placeholder="e.g. Moosmusic" style="background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:inherit"></div>
+    <div class="setting" id="impSessionRow"><label for="impSession">Group these as a session (optional)</label><input id="impSession" placeholder="e.g. Moosmusic"></div>
     <div class="setting" id="impBusRow"><label for="impBus">Make a drum bus</label><input type="checkbox" id="impBus" checked><span class="small muted">Sums all the drum tracks of a session into one source, the way you'd compress a drum bus.</span></div>
     <table class="lib"><thead><tr><th><input type="checkbox" id="impAll" checked title="All"></th><th>File</th><th>Type</th><th>Size</th></tr></thead><tbody id="impBody"></tbody></table>
     <div class="row" style="margin-top:12px"><span id="impSummary" class="muted small"></span><div class="spacer"></div><button class="btn" id="impCancel">Cancel</button><button class="btn primary" id="impGo">Import</button></div>
@@ -1101,9 +1167,9 @@ function renderLadder() {
   SKILLS.forEach((s, i) => {
     const st = skState(s.id), un = isUnlocked(i), thr = latestThreshold(s.id);
     const d = document.createElement('div');
-    d.className = 'step' + (s === curSkill ? ' active' : '') + (un ? '' : ' locked');
+    d.className = 'step' + (s === curSkill ? ' active' : '') + (un ? '' : ' locked') + (thr != null ? ' done' : '');
     let sub = un ? (thr != null ? `Threshold ${fmtNum(thr)} ${s.unit} · ${st.runs.length} run${st.runs.length > 1 ? 's' : ''}` : (st.run ? `In progress · ${st.run.reversals.length}/${REVERSALS} reversals` : 'Not measured yet')) : '🔒 Finish the step above to unlock';
-    d.innerHTML = `<div class="t">${i + 1}. ${s.name}</div><div class="s">${sub}</div>`;
+    d.innerHTML = `<span class="n">${thr != null ? '✓' : i + 1}</span><div><div class="t">${s.name}</div><div class="s">${sub}</div></div>`;
     if (un) d.onclick = () => { if (s !== curSkill) { curSkill = s; store.settings.currentSkill = s.id; save(); startQuestion(); renderLadder(); } };
     el.appendChild(d);
   });
@@ -1211,7 +1277,7 @@ function renderToday() {
 }
 
 /* ---------- gain reduction meter ---------- */
-const COLORS = { A: '#6aa9ff', B: '#ffb35c', D: '#b9c0cc' };
+const COLORS = { A: '#5ea2ff', B: '#ffa94d', D: '#b4bccb' };
 function drawMeter() {
   const c = $('meter'), g = c.getContext('2d');
   const W = c.width, H = c.height, plotW = W - 70, top = 12, plotH = H - 30;
@@ -1223,7 +1289,7 @@ function drawMeter() {
       let maxGR = 3;
       for (const k of ['A', 'B']) { const gr = q.versions[k].gr; if (gr) for (const v of gr) maxGR = Math.max(maxGR, v); }
       maxGR = Math.ceil(maxGR * 1.1);
-      g.font = '20px sans-serif'; g.fillStyle = '#6b7383'; g.strokeStyle = '#2a303b'; g.lineWidth = 1;
+      g.font = '20px system-ui, sans-serif'; g.fillStyle = '#8a93a3'; g.strokeStyle = '#222935'; g.lineWidth = 1;
       const stepDb = maxGR > 18 ? 6 : 3;
       for (let d = 0; d <= maxGR; d += stepDb) { const y = top + d / maxGR * plotH; g.beginPath(); g.moveTo(0, y); g.lineTo(plotW, y); g.stroke(); g.fillText('-' + d, plotW + 6, y + 7); }
       for (const k of ['A', 'B']) {
@@ -1233,14 +1299,14 @@ function drawMeter() {
         for (let i = 0; i < gr.length; i++) { const x = i / gr.length * plotW, y = top + gr[i] / maxGR * plotH; i ? g.lineTo(x, y) : g.moveTo(x, y); }
         g.stroke(); g.globalAlpha = 1;
       }
-      g.fillStyle = '#9aa3b2'; g.fillText('Gain reduction (dB)', 8, H - 6);
+      g.fillStyle = '#a2abba'; g.fillText('Gain reduction (dB)', 8, H - 6);
       if (pos != null) {
         const v = q.versions[Player.current], gr = v.gr; const val = gr ? gr[Math.min(gr.length - 1, Math.floor(pos / dur * gr.length))] : 0;
         g.fillStyle = COLORS[Player.current]; g.fillRect(plotW + 40, top, 22, val / maxGR * plotH);
         g.fillText(val.toFixed(1), plotW + 2, H - 6);
       }
     } else {
-      g.fillStyle = '#6b7383'; g.font = '22px sans-serif';
+      g.fillStyle = '#8a93a3'; g.font = '22px system-ui, sans-serif';
       g.fillText('The gain reduction meter appears after you answer.', 16, H / 2 + 6);
     }
     if (pos != null) { const x = pos / dur * plotW; g.strokeStyle = '#ffffffaa'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
@@ -1254,11 +1320,12 @@ function drawMeter() {
 function normPos(s, v) { return s.scale === 'log' ? Math.log(v / s.min) / Math.log(s.max / s.min) : (v - s.min) / (s.max - s.min); }
 function sparkline(s, runs) {
   const W = 300, H = 70;
-  if (runs.length < 1) return `<svg width="${W}" height="${H}"><text x="0" y="40" fill="#6b7383" font-size="13">No runs yet</text></svg>`;
+  if (runs.length < 1) return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="8" fill="none" stroke="#2b3240" stroke-dasharray="4 4"/><text x="${W / 2}" y="${H / 2 + 4}" text-anchor="middle" fill="#8a93a3" font-size="13">No runs yet</text></svg>`;
   const vals = runs.map(r => r.threshold), tr = v => s.scale === 'log' ? Math.log(v) : v;
   let lo = Math.min(...vals.map(tr)), hi = Math.max(...vals.map(tr)); if (hi - lo < 1e-6) { lo -= 0.5; hi += 0.5; }
   const pts = vals.map((v, i) => [runs.length === 1 ? W / 2 : 8 + i / (runs.length - 1) * (W - 16), 8 + (1 - (tr(v) - lo) / (hi - lo)) * (H - 16)]);
-  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><polyline fill="none" stroke="#7cb2ff" stroke-width="2" points="${pts.map(p => p.join(',')).join(' ')}"/>${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#7cb2ff"><title>${new Date(runs[i].date).toLocaleDateString()}: ${fmtNum(vals[i])} ${s.unit}</title></circle>`).join('')}</svg>`;
+  const area = pts.length > 1 ? `<path d="M${pts[0][0]},${H} L${pts.map(p => p.join(',')).join(' L')} L${pts[pts.length - 1][0]},${H} Z" fill="url(#spk)"/>` : '';
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="spk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ea8ff" stop-opacity=".28"/><stop offset="1" stop-color="#6ea8ff" stop-opacity="0"/></linearGradient></defs>${area}<polyline fill="none" stroke="#6ea8ff" stroke-width="2.2" stroke-linejoin="round" points="${pts.map(p => p.join(',')).join(' ')}"/>${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#0e1015" stroke="#6ea8ff" stroke-width="2"><title>${new Date(runs[i].date).toLocaleDateString()}: ${fmtNum(vals[i])} ${s.unit}</title></circle>`).join('')}</svg>`;
 }
 function renderProgress() {
   $('progProfile').textContent = store.settings.profile === 'monitors' ? 'Monitors' : 'Headphones';
@@ -1458,7 +1525,7 @@ async function runImport() {
    Wiring
    ===================================================================== */
 /* Ear training vs. Live board. The board trainer lives in board/*.js and board/board.css and is only fetched when opened. */
-const BOARD_VERSION = '1';
+const BOARD_VERSION = '2';
 let boardLoad = null;
 function loadBoardTrainer() {
   if (boardLoad) return boardLoad;

@@ -94,7 +94,7 @@ function refreshHeader() {
   document.querySelectorAll('#lbBoards button').forEach((b) => b.classList.toggle('active', S.board && b.dataset.board === S.board.id));
   document.querySelectorAll('#lbModes button').forEach((b) => b.classList.toggle('active', b.dataset.mode === (S.mode === 'practice' && S.cram ? 'cram' : S.mode)));
   const meta = S.board && LB.BOARD_LIST.find((b) => b.id === S.board.id);
-  $('lbNote').innerHTML = meta ? `${esc(meta.blurb)} <span class="lb-disclaim">${S.board.id === 'generic' ? 'A teaching layout, not any one brand.' : 'A close approximation based on the public manuals, not the manufacturer\'s artwork. Some screens are simplified.'}</span>` : '';
+  $('lbNote').innerHTML = meta ? `${esc(meta.blurb)} <span class="lb-disclaim">${S.board.id === 'generic' ? 'A teaching layout, not any one brand.' : 'A close approximation based on the public manuals and product photos, not the manufacturer\'s artwork. The layout, colours and proportions follow the real desk; the touchscreen is drawn a little larger so its text stays readable, and some screens are simplified.'}</span>` : '';
 }
 
 function setMode(m) {
