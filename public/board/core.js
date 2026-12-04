@@ -10,8 +10,8 @@ LB.boards = LB.boards || {};
 LB.register = (b) => { LB.boards[b.id] = b; };
 
 LB.BOARD_LIST = [
-  { id: 'sq7', name: 'Allen & Heath SQ-7', short: 'SQ-7', blurb: '32 faders on 6 layers (A to F), a row of Mix keys for sends on faders, and a touchscreen with Processing, Routing and I/O screens.' },
-  { id: 'dm7', name: 'Yamaha DM7', short: 'DM7', blurb: 'Two bays of 12 faders with their own banks, SELECTED CHANNEL VIEW on the touchscreen, [SENDS ON FADER], and ON keys that are lit when a channel is live.' },
+  { id: 'sq7', name: 'Allen & Heath SQ-7', short: 'SQ-7', blurb: '32 faders in two banks of 16 on 6 layers (A to F), Mix Select keys beside the master strip for sends on faders, and a 7" touchscreen with Processing, Routing and I/O screens.' },
+  { id: 'dm7', name: 'Yamaha DM7', short: 'DM7', blurb: 'Two bays of 12 faders, each under its own 12.1" touchscreen and with its own fader bank, SELECTED CHANNEL VIEW, [SENDS ON FADER], and ON keys that are lit when a channel is live.' },
   { id: 'generic', name: 'General board', short: 'General', blurb: 'A typical digital desk: 16 faders on banks, Aux keys for sends on faders, a channel screen and a patch page. Learn the ideas every desk shares.' },
 ];
 
@@ -161,6 +161,21 @@ LB.fmtVal = (board, ctl, v) => {
   return LB.fmtDb(v) + ' dB';
 };
 
+/* ---------- channel colours ----------
+   Real desks let you colour each strip. The mockups colour inputs by instrument group, the way most engineers do,
+   using the eight-colour set these desks offer. */
+const GROUP_COLORS = {
+  drums: 'red', bass: 'yellow', gtr: 'green', keys: 'purple', vox: 'cyan', band: 'green', pb: 'white', tracks: 'white',
+  hh: 'cyan', lav: 'blue', lectern: 'yellow', pastor: 'purple', video: 'white', walk: 'green', qa: 'blue',
+};
+LB.COLORS = { red: '#ff4f5e', green: '#4fdc7b', yellow: '#ffd84a', blue: '#4f8dff', purple: '#c56bff', cyan: '#3fd8e6', white: '#e9edf2', orange: '#ff9a3c' };
+LB.colorOf = (e) => {
+  if (!e) return null;
+  if (e.kind === 'mx' || (e.id && e.id.startsWith('mx'))) return LB.COLORS.blue;
+  if (e.kind === 'dca' || (e.id && e.id.startsWith('dca'))) return LB.COLORS.orange;
+  return LB.COLORS[GROUP_COLORS[e.grp] || 'white'];
+};
+
 /* ---------- HTML kit shared by the board mockups ---------- */
 const K = LB.kit = {
   fader(ctl, v, lab) {
@@ -184,10 +199,17 @@ const K = LB.kit = {
     return `<select class="lb-sel" data-ctl="${ctl}">${opts.map(([val, l]) => `<option value="${val}"${val === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
   },
   view(id) { return `<i data-view="${id}" hidden></i>`; },
-  blank(cls) { return `<div class="lb-strip blank${cls ? ' ' + cls : ''}"><div class="lb-scrib"></div><div class="lb-keys"></div><div class="lb-fader-slot"></div></div>`; },
-  // One channel strip. o: { num, name, tag, keys (html), ctl, v, lab, cls, views: [] , top (html above the scribble strip) }
+  // An unassigned strip. o (optional): { top, foot } for boards that draw a knob above and a number below every strip.
+  // An unassigned strip: dark display, unlit keys and a parked fader. o (optional): { top, keys, after, foot }.
+  blank(cls, o = {}) { return `<div class="lb-strip blank${cls ? ' ' + cls : ''}">${o.top || ''}<div class="lb-scrib"></div><div class="lb-keys">${o.keys || ''}</div>${o.after || ''}<div class="lb-fader-slot"><span class="lb-parked"></span></div>${o.foot != null ? `<div class="lb-foot">${esc(o.foot)}</div>` : ''}</div>`; },
+  // A decorative rotary encoder (not part of the trainer), with an optional colour ring.
+  enc(color, lab) { return `<span class="lb-enc"${color ? ` style="--c:${color}"` : ''}${lab ? ` title="${esc(lab)}"` : ''}></span>`; },
+  // Signal and peak LEDs under the strip keys.
+  leds(live) { return `<div class="lb-leds"><i class="sig${live ? ' on' : ''}"></i><i class="pk"></i></div>`; },
+  // One channel strip. o: { num, name, tag, keys (html), ctl, v, lab, cls, views: [], top (html above the scribble strip),
+  //   color (the channel colour, for scribble strips and colour bars), after (html between the keys and the fader), foot (label under the fader) }
   strip(o) {
-    return `<div class="lb-strip${o.cls ? ' ' + o.cls : ''}">${(o.views || []).map(K.view).join('')}${o.top || ''}<div class="lb-scrib"><b>${esc(o.num)}</b><span>${esc(o.name)}</span>${o.tag ? `<em>${esc(o.tag)}</em>` : ''}</div><div class="lb-keys">${o.keys || ''}</div><div class="lb-fader-slot">${o.ctl ? K.fader(o.ctl, o.v, o.lab) : ''}</div></div>`;
+    return `<div class="lb-strip${o.cls ? ' ' + o.cls : ''}"${o.color ? ` style="--c:${o.color}"` : ''}>${(o.views || []).map(K.view).join('')}${o.top || ''}<div class="lb-scrib"><b>${esc(o.num)}</b><span>${esc(o.name)}</span>${o.tag ? `<em>${esc(o.tag)}</em>` : ''}</div><div class="lb-keys">${o.keys || ''}</div>${o.after || ''}<div class="lb-fader-slot">${o.ctl ? K.fader(o.ctl, o.v, o.lab) : ''}</div>${o.foot != null ? `<div class="lb-foot">${esc(o.foot)}</div>` : ''}</div>`;
   },
 };
 
