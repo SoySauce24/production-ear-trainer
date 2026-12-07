@@ -317,24 +317,124 @@ function sidechain(chs) {
   }
   return sc;
 }
-// Feed-forward log-domain compressor (soft knee, smooth-branching attack/release).
-// Returns the gain reduction in dB (positive numbers) for every sample.
-function grCurve(sc, sr, p, out = new Float32Array(sc.length)) {
-  const T = p.threshold, slope = 1 - 1 / p.ratio, W = Math.max(p.knee ?? 6, 0.01);
-  const aA = Math.exp(-1 / (Math.max(p.attack, 0.01) * 0.001 * sr));
-  const aR = Math.exp(-1 / (Math.max(p.release, 1) * 0.001 * sr));
-  let y = 0;
+/* ---------------------------------------------------------------------
+   Hardware-style compressor models. Every drill runs through one of these,
+   so what you learn carries over to the units you'll actually reach for.
+   Each model returns gain reduction in dB (positive) for every sample.
+   --------------------------------------------------------------------- */
+// Soft-knee static curve: dB of gain reduction for a level d dB over the threshold
+function kneeGR(d, slope, W) {
+  if (2 * d <= -W) return 0;
+  if (2 * d >= W) return slope * d;
+  const e = d + W / 2; return slope * e * e / (2 * W);
+}
+
+/* FET 76-style: modeled on the 1176 (Rev D/E) and its plug-in versions such as the BF-76.
+   - Fixed threshold: the Input knob drives the signal into it. We solve for the Input that gives the target gain reduction.
+   - Attack knob 1-7 runs 800 µs to 20 µs, Release knob 1-7 runs 1.1 s to 50 ms (clockwise is faster, as on the hardware).
+   - Ratio buttons 4, 8, 12, 20. The knee gets harder as the ratio goes up, and the higher ratios lose a little attack speed.
+   - Program-dependent release: after long stretches of heavy compression the release slows down (up to 2.5x, ~0.8 s transition).
+   - All buttons in: the threshold drops, the ratio sits between 12 and 20 and then folds back (loud peaks get pushed down
+     further than they went up), the attack lags so transients poke through, the release speeds up and distortion jumps.
+   - Color: FET distortion (mostly 2nd harmonic) that grows with gain reduction, plus the class-A output stage and
+     transformer (gentle odd-order saturation). Fast attack and release also ride the waveform on low notes: that's the grit. */
+const FET_KNEE = { 4: 12, 8: 9, 12: 7, 20: 5 };
+const FET_RATIOS = [4, 8, 12, 20, 'all'];
+const fetAttackUs = k => 800 * Math.pow(20 / 800, (k - 1) / 6);
+const fetReleaseMs = k => 1100 * Math.pow(50 / 1100, (k - 1) / 6);
+const fetAttackKnob = us => 1 + 6 * Math.log(us / 800) / Math.log(20 / 800);
+const fetReleaseKnob = ms => 1 + 6 * Math.log(ms / 1100) / Math.log(50 / 1100);
+const fetRatioName = r => r === 'all' ? 'all buttons in' : r + ':1';
+function fetStatic(d, ratio) {
+  if (ratio === 'all') { const dd = d + 4; return kneeGR(dd, 1 - 1 / 16, 4) + (dd > 8 ? 0.3 * (dd - 8) : 0); }
+  return kneeGR(d, 1 - 1 / ratio, FET_KNEE[ratio]);
+}
+function fetGR(seg, p, out = new Float32Array(seg.sc.length)) {
+  const sc = seg.sc, sr = seg.sr, T = p.threshold, r = p.ratio, all = r === 'all';
+  const atk = p.attackUs * 1e-6 * (all ? 4 : r >= 12 ? 1.25 : 1);
+  const rel = p.releaseMs * 1e-3 * (all ? 0.75 : 1);
+  const aA = Math.exp(-1 / Math.max(atk * sr, 0.3));
+  const aRf = Math.exp(-1 / (rel * sr)), aRs = Math.exp(-1 / (rel * 2.5 * sr)), aM = Math.exp(-1 / (0.8 * sr));
+  let y = 0, m = 0;
   for (let i = 0; i < sc.length; i++) {
-    const d = sc[i] - T;
-    let g;
-    if (2 * d < -W) g = 0;
-    else if (2 * d > W) g = slope * d;
-    else { const e = d + W / 2; g = slope * e * e / (2 * W); }
-    y = g > y ? aA * y + (1 - aA) * g : aR * y + (1 - aR) * g;
+    const g = fetStatic(sc[i] - T, r);
+    if (g > y) y = aA * y + (1 - aA) * g;
+    else { const a = aRf + (aRs - aRf) * m; y = a * y + (1 - a) * g; }
+    m = aM * m + (1 - aM) * clamp((y - 6) / 10, 0, 1); // only long, heavy compression slows the release
     out[i] = y;
   }
   return out;
 }
+
+/* Opto 2A-style: modeled on the LA-2A and its plug-in versions such as the BF-2A.
+   - Feedback design: the detector listens to the output. That's why its ratio is soft and changes with the material.
+   - Peak Reduction sets the amount (we solve for it). Compress is about 3:1, Limit about 10:1, both with very wide knees.
+   - The optical cell: about 10 ms average attack. Release in two stages: the first half in about 60 ms, the rest over
+     1 to 15 seconds, slower the longer and harder it has been working. It has no attack, release or ratio knobs.
+   - Color: tube make-up stage (a gentle 2nd harmonic) and soft transformer saturation. */
+const OPTO_BLOCK = 16; // the cell is slow, so it runs at a control rate of SR/16
+function optoPrep(seg) {
+  if (seg.opto) return seg.opto;
+  const B = OPTO_BLOCK, n = seg.chs[0].length, nb = Math.ceil(n / B), pow = new Float32Array(nb);
+  for (let b = 0; b < nb; b++) {
+    let s = 0; const e = Math.min(n, (b + 1) * B);
+    for (let i = b * B; i < e; i++) { let m = 0; for (const ch of seg.chs) { const a = ch[i] * ch[i]; if (a > m) m = a; } s += m; }
+    pow[b] = s / (e - b * B);
+  }
+  return seg.opto = { B, pow };
+}
+function optoGR(seg, p, out = new Float32Array(seg.chs[0].length)) {
+  const { B, pow } = optoPrep(seg), sr = seg.sr / B, T = p.threshold;
+  const k = p.mode === 'limit' ? 9 : 2, W = p.mode === 'limit' ? 8 : 14;
+  const co = t => Math.exp(-1 / (t * sr));
+  const aEnv = co(0.001), aAtk = co(0.010), aFast = co(0.030), aMup = co(2.5), aMdn = co(8);
+  let env = 0, F = 0, S = 0, m = 0, prev = 0;
+  for (let b = 0; b < pow.length; b++) {
+    // feedback: the detector sees the output, i.e. the input after the cell's current gain reduction
+    env = aEnv * env + (1 - aEnv) * pow[b] * Math.pow(10, -(F + S) / 10);
+    const tgt = k * kneeGR(10 * Math.log10(env + 1e-12) - T, 1, W) / 2; // the cell's fast and slow halves
+    F = tgt > F ? aAtk * F + (1 - aAtk) * tgt : aFast * F + (1 - aFast) * tgt;
+    const aSlow = co((1 + 14 * m) / 3);
+    S = tgt > S ? aAtk * S + (1 - aAtk) * tgt : aSlow * S + (1 - aSlow) * tgt;
+    const gr = F + S, mt = Math.min(1, gr / 10);
+    m = mt > m ? aMup * m + (1 - aMup) * mt : aMdn * m + (1 - aMdn) * mt; // memory: how long and how hard it has worked
+    const s0 = b * B, e = Math.min(out.length, s0 + B);
+    for (let i = s0; i < e; i++) out[i] = prev + (gr - prev) * (i - s0 + 1) / B;
+    prev = gr;
+  }
+  return out;
+}
+
+// Analog color after the gain element: even-order (h2, optionally growing with gain reduction) into a saturating
+// output stage, then a DC blocker. Levels are set the way the Output/Gain knob would: peaks back up near -2 dBFS.
+function colorize(chs, gr, from, sr, h2base, h2perDb, drive) {
+  const norm = 0.8 / (peakOf(chs) || 1), R = Math.exp(-2 * Math.PI * 2 / sr);
+  for (const ch of chs) {
+    let xp = 0, yp = 0;
+    for (let i = 0; i < ch.length; i++) {
+      const x = ch[i] * norm, h2 = h2base + h2perDb * gr[i + from];
+      const v = Math.tanh(drive * (x + h2 * x * x)) / drive;
+      const y = v - xp + R * yp; xp = v; yp = y;
+      ch[i] = y / norm;
+    }
+  }
+}
+
+const knobDb = (T) => T >= 60 ? 'all the way down (no gain reduction)' : (T <= 0 ? '+' : '−') + Math.abs(T).toFixed(1) + ' dB';
+const COMP_MODELS = {
+  fet: {
+    name: 'FET 76-style',
+    gr: fetGR,
+    color: (chs, gr, from, sr, p) => { const all = p.ratio === 'all'; colorize(chs, gr, from, sr, 0.004, all ? 0.006 : 0.002, all ? 1.0 : 0.35); },
+    label: p => `FET 76-style · ${fetRatioName(p.ratio)} · Attack ${fetAttackKnob(p.attackUs).toFixed(1)} (${Math.round(p.attackUs)} µs) · Release ${fetReleaseKnob(p.releaseMs).toFixed(1)} (${Math.round(p.releaseMs)} ms) · Input ${knobDb(p.threshold)}`,
+  },
+  opto: {
+    name: 'Opto 2A-style',
+    gr: optoGR,
+    color: (chs, gr, from, sr) => colorize(chs, gr, from, sr, 0.015, 0, 0.3),
+    label: p => `Opto 2A-style · ${p.mode === 'limit' ? 'Limit' : 'Compress'} · Peak Reduction ${knobDb(p.threshold)}`,
+  },
+};
 // "Peak" GR = 99th percentile (what a meter's peaks read); avg = mean over the clip
 function grStats(gr, from = 0) {
   const bins = new Uint32Array(1201);
@@ -347,14 +447,14 @@ function grStats(gr, from = 0) {
   for (let b = 0; b <= 1200; b++) { cnt += bins[b]; if (cnt >= target) { p99 = b / 20; break; } }
   return { peak: p99, avg: sum / Math.max(n, 1), max };
 }
-// Find the threshold that gives the target peak gain reduction
-function findThreshold(sc, sr, p, target, from) {
-  const buf = new Float32Array(sc.length);
-  let lo = -100, hi = 0;
+// Find the threshold (Input / Peak Reduction setting) that gives the target peak gain reduction
+function findThreshold(seg, p, target) {
+  const M = COMP_MODELS[p.model], buf = new Float32Array(seg.chs[0].length);
+  let lo = -100, hi = 24; // above 0 dBFS too: soft knees start working below the threshold
   for (let it = 0; it < 24; it++) {
     const mid = (lo + hi) / 2;
-    grCurve(sc, sr, { ...p, threshold: mid }, buf);
-    if (grStats(buf, from).peak > target) lo = mid; else hi = mid;
+    M.gr(seg, { ...p, threshold: mid }, buf);
+    if (grStats(buf, seg.pre).peak > target) lo = mid; else hi = mid;
   }
   return (lo + hi) / 2;
 }
@@ -368,14 +468,18 @@ function downsampleGR(gr, from, sr) {
   for (let b = 0; b < n; b++) { let m = 0; const e = Math.min(gr.length, from + (b + 1) * block); for (let i = from + b * block; i < e; i++) if (gr[i] > m) m = gr[i]; out[b] = m; }
   return out;
 }
-// Render one compressed version of a segment. p.targetGR sets the threshold automatically.
+// Render one compressed version of a segment through a unit model. p.targetGR sets the threshold automatically.
 function renderComp(seg, p) {
+  const M = COMP_MODELS[p.model];
   let T = p.threshold;
-  if (p.targetGR != null) T = findThreshold(seg.sc, seg.sr, p, p.targetGR, seg.pre);
+  if (p.targetGR != null) T = findThreshold(seg, p, p.targetGR);
   const full = { ...p, threshold: T };
-  const gr = grCurve(seg.sc, seg.sr, full);
+  const gr = M.gr(seg, full);
   const st = grStats(gr, seg.pre);
-  return { chs: applyGR(seg.chs, gr, seg.pre), gr: downsampleGR(gr, seg.pre, seg.sr), params: full, peakGR: st.peak, avgGR: st.avg };
+  const chs = applyGR(seg.chs, gr, seg.pre);
+  M.color(chs, gr, seg.pre, seg.sr, full);
+  full.label = M.label(full);
+  return { chs, gr: downsampleGR(gr, seg.pre, seg.sr), params: full, peakGR: st.peak, avgGR: st.avg };
 }
 function renderDry(seg) {
   return { chs: seg.chs.map(ch => ch.slice(seg.pre)), gr: null, params: null, peakGR: 0, avgGR: 0 };
@@ -515,7 +619,7 @@ const STORE_KEY = 'earTrainer.v1';
 function defaultStore() {
   return {
     version: 1,
-    settings: { profile: 'headphones', loopSeconds: 5, autoPlay: true, unlockAll: false, builtinEnabled: {}, sourceId: 'auto', currentSkill: 'c1' },
+    settings: { profile: 'headphones', loopSeconds: 5, autoPlay: true, unlockAll: false, builtinEnabled: {}, sourceId: 'auto', currentSkill: 'c1', compUnit: 'both' },
     calibrated: {},
     profiles: { headphones: { skills: {} }, monitors: { skills: {} } },
     daily: {}, lastActive: 0,
@@ -526,6 +630,15 @@ try { store = JSON.parse(localStorage.getItem(STORE_KEY)) || defaultStore(); } c
 store = Object.assign(defaultStore(), store);
 store.settings = Object.assign(defaultStore().settings, store.settings);
 function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) { console.warn('save failed', e); } }
+// Hardware models (v2): steps 3 and 5 now measure FET 76-style attack and ratio buttons, so older thresholds
+// there measured something else. They're kept under "legacy" and still count for unlocking the next step.
+if ((store.compModels || 0) < 2) {
+  for (const pr of Object.values(store.profiles || {})) for (const id of ['c3', 'c5']) {
+    const st = pr.skills && pr.skills[id];
+    if (st && (st.runs.length || st.run)) { st.legacy = [...(st.legacy || []), ...st.runs]; st.runs = []; st.run = null; }
+  }
+  store.compModels = 2; save();
+}
 function prof() { return store.profiles[store.settings.profile] ||= { skills: {} }; }
 function skState(id) { return prof().skills[id] ||= { run: null, runs: [], total: 0, correct: 0 }; }
 
@@ -964,91 +1077,130 @@ const slug = (s) => (s || 'files').normalize('NFKD').replace(/[^\w.-]+/g, '-').r
    ===================================================================== */
 const rnd = (a, b) => a + Math.random() * (b - a);
 function assign(right, wrong) { return Math.random() < 0.5 ? { A: right, B: wrong, correct: 'A' } : { A: wrong, B: right, correct: 'B' }; }
-const fmtP = (p) => p ? `Threshold ${p.threshold.toFixed(1)} dB · Ratio ${fmtNum(p.ratio)}:1 · Attack ${fmtNum(p.attack)} ms · Release ${fmtNum(p.release)} ms` : 'No compression';
+const fmtP = (p) => p ? p.label : 'No compression';
+
+// The units the drills use. "Typical" settings are the ones you'd reach for first on a vocal or a drum bus.
+const FET_TYPICAL = () => ({ model: 'fet', ratio: 4, attackUs: fetAttackUs(3), releaseMs: fetReleaseMs(5) });
+const OPTO_TYPICAL = () => ({ model: 'opto', mode: 'compress' });
+const UNIT_CHOICES = [['both', 'FET + opto, mixed'], ['fet', 'FET 76-style'], ['opto', 'Opto 2A-style']];
+function pickUnit() {
+  const u = store.settings.compUnit;
+  return u === 'fet' ? FET_TYPICAL() : u === 'opto' ? OPTO_TYPICAL() : Math.random() < 0.5 ? FET_TYPICAL() : OPTO_TYPICAL();
+}
+const unitNote = 'Steps 1 and 2 use the unit picked above the question: a FET 76-style (4:1, attack 3, release 5) or an Opto 2A-style in Compress mode.';
+// Ratio-button pairs, hardest (1) to easiest (7)
+const RATIO_PAIRS = [[12, 20], [8, 12], [8, 20], [4, 8], [4, 12], [4, 20], [4, 'all']];
+const ratioPair = v => RATIO_PAIRS[clamp(Math.round(v), 1, RATIO_PAIRS.length) - 1];
+const ratioPairName = v => { const [lo, hi] = ratioPair(v); return `${fetRatioName(lo)} vs ${fetRatioName(hi)}`; };
 
 const SKILLS = [
   {
-    id: 'c1', name: 'Compressed or not', unit: 'dB', scale: 'lin', start: 12, min: 0.25, max: 20, steps: [4, 2, 1, 0.5], prefer: null,
-    desc: 'One version is compressed (4:1, 5 ms attack, 120 ms release), the other is not. The amount of gain reduction shrinks as you get it right.',
+    id: 'c1', name: 'Compressed or not', unit: 'dB', scale: 'lin', start: 12, min: 0.25, max: 20, steps: [4, 2, 1, 0.5], prefer: null, units: true,
+    desc: 'Both versions run through the same unit, so its tone is the same on both, but only one is compressing. The gain reduction shrinks as you get it right. ' + unitNote,
     question: 'Which version is compressed?',
     level: v => `${fmtNum(v)} dB gain reduction`,
     score: v => `You can hear about ${fmtNum(v)} dB of gain reduction`,
     dryAllowed: false,
     build(level, seg) {
-      const comp = renderComp(seg, { ratio: 4, attack: 5, release: 120, knee: 6, targetGR: level });
-      const dry = renderDry(seg);
-      const a = assign(comp, dry);
-      a.names = { [a.correct]: 'Compressed', [a.correct === 'A' ? 'B' : 'A']: 'Uncompressed' };
-      a.explain = 'Compression turns the loud moments down. After loudness matching, the compressed version has smaller jumps between loud and quiet: transients sound a little blunter, and quiet details (tails, room, breaths) sit a bit higher.';
+      const u = pickUnit();
+      const comp = renderComp(seg, { ...u, targetGR: level });
+      // The other version still runs through the unit (same color), with the Input / Peak Reduction turned all the way down
+      const idle = renderComp(seg, { ...u, threshold: 80 });
+      const a = assign(comp, idle);
+      a.names = { [a.correct]: 'Compressed', [a.correct === 'A' ? 'B' : 'A']: 'Not compressed' };
+      a.explain = comp.params.model === 'fet'
+        ? 'The FET 76-style grabs the front of each loud moment within a fraction of a millisecond and lets go quickly, so after loudness matching the hits are a little blunter, the space between them comes up, and the sound gets denser, with a bit of grit on low notes.'
+        : 'The Opto 2A-style is slow to grab (about 10 ms) and slow to let go, so transients mostly get through and it gently levels the phrase instead. Listen for the louder words or hits sitting closer to the quiet ones, and the level easing back up slowly after a loud passage.';
       return a;
     },
   },
   {
-    id: 'c2', name: 'How much', unit: 'dB', scale: 'lin', start: 8, min: 0.25, max: 14, steps: [3, 1.5, 0.75, 0.4], prefer: null,
-    desc: 'Both versions are compressed with the same settings except the threshold. Pick the one working harder.',
+    id: 'c2', name: 'How much', unit: 'dB', scale: 'lin', start: 8, min: 0.25, max: 14, steps: [3, 1.5, 0.75, 0.4], prefer: null, units: true,
+    desc: 'Both versions go through the same unit with the same settings, except the Input (FET) or Peak Reduction (opto) knob. Pick the one working harder. ' + unitNote,
     question: 'Which version has MORE gain reduction?',
     level: v => `${fmtNum(v)} dB difference`,
     score: v => `You can hear a ${fmtNum(v)} dB difference in gain reduction`,
     dryAllowed: true,
     build(level, seg) {
-      const base = rnd(1.5, 5);
-      const p = { ratio: 4, attack: 5, release: 120, knee: 6 };
-      const more = renderComp(seg, { ...p, targetGR: base + level });
-      const less = renderComp(seg, { ...p, targetGR: base });
+      const base = rnd(1.5, 5), u = pickUnit();
+      const more = renderComp(seg, { ...u, targetGR: base + level });
+      const less = renderComp(seg, { ...u, targetGR: base });
       const a = assign(more, less);
       a.names = { [a.correct]: 'More gain reduction', [a.correct === 'A' ? 'B' : 'A']: 'Less gain reduction' };
-      a.explain = 'More gain reduction means the loud parts are held down further, so the clip feels denser and flatter. Use Dry as the anchor: the version that sounds furthest from Dry is the one working harder.';
+      a.explain = 'More gain reduction means the loud parts are held down further, so the clip feels denser and flatter, and the unit\'s color gets stronger. Use Dry as the anchor: the version that sounds furthest from Dry is the one working harder.';
       return a;
     },
   },
   {
-    id: 'c3', name: 'Attack', unit: 'ms', scale: 'log', start: 40, min: 0.3, max: 150, steps: [2, 1.5, 1.25, 1.12], prefer: ['drums', 'mix'],
-    desc: 'Same threshold and ratio, different attack time. Drums show it best: a slow attack lets the front of each hit through.',
+    id: 'c3', name: 'Attack (FET 76-style)', unit: '×', scale: 'log', start: 12, min: 1.05, max: 40, steps: [1.6, 1.3, 1.15, 1.07], prefer: ['drums', 'mix'],
+    desc: 'A FET 76-style at 4:1 with the same Input and Release. Only the Attack knob moves (800 µs fully left, 20 µs fully right). Drums show it best: the slower setting lets the click of each hit through.',
     question: 'Which version has the SLOWER attack?',
-    level: v => `${fmtNum(v)} ms attack difference`,
-    score: v => `You can hear a ${fmtNum(v)} ms change in attack`,
+    level: v => `attack ×${fmtNum(v)} apart`,
+    score: v => `You can hear a ×${fmtNum(v)} change in attack time (for example 800 µs vs ${Math.round(800 / v)} µs)`,
     dryAllowed: true,
     build(level, seg) {
-      const fast = rnd(0.5, 2), p = { ratio: 4, release: 100, knee: 6 };
-      const fastV = renderComp(seg, { ...p, attack: fast, targetGR: rnd(8, 12) });
-      const slowV = renderComp(seg, { ...p, attack: fast + level, threshold: fastV.params.threshold });
+      const lv = Math.min(level, 40);
+      const slowUs = Math.exp(rnd(Math.log(20 * lv), Math.log(800))), fastUs = slowUs / lv;
+      const p = { model: 'fet', ratio: 4, releaseMs: fetReleaseMs(rnd(4, 6)) };
+      const fastV = renderComp(seg, { ...p, attackUs: fastUs, targetGR: rnd(8, 12) });
+      const slowV = renderComp(seg, { ...p, attackUs: slowUs, threshold: fastV.params.threshold });
       const a = assign(slowV, fastV);
       a.names = { [a.correct]: 'Slower attack', [a.correct === 'A' ? 'B' : 'A']: 'Faster attack' };
-      a.explain = 'A slow attack lets the first few milliseconds of each hit pass before the compressor clamps down, so you hear more snap, click and punch. A fast attack catches the transient and rounds it off, which sounds smaller and smoother.';
+      a.explain = 'Even the 76\'s slowest attack is under a millisecond, so this is about the very front of each hit. The slower setting lets a sliver of the transient through before it clamps: more click and snap on kick and snare. The faster setting shaves it off, which sounds rounder and further back.';
       return a;
     },
   },
   {
-    id: 'c4', name: 'Release', unit: 'ms', scale: 'log', start: 600, min: 5, max: 2000, steps: [2, 1.5, 1.25, 1.12], prefer: ['bass', 'vocal', 'mix'],
-    desc: 'Same threshold and ratio, different release time. Listen to what happens between notes and hits.',
+    id: 'c4', name: 'Release (FET 76-style)', unit: 'ms', scale: 'log', start: 500, min: 5, max: 1050, steps: [2, 1.5, 1.25, 1.12], prefer: ['bass', 'vocal', 'mix'],
+    desc: 'A FET 76-style at 4:1 with the same Input and Attack. Only the Release knob moves (1.1 s fully left, 50 ms fully right). Listen to what happens between notes and hits.',
     question: 'Which version has the FASTER release?',
     level: v => `${fmtNum(v)} ms release difference`,
     score: v => `You can hear a ${fmtNum(v)} ms change in release`,
     dryAllowed: true,
     build(level, seg) {
-      const fast = rnd(30, 70), p = { ratio: 4, attack: 2, knee: 6 };
-      const fastV = renderComp(seg, { ...p, release: fast, targetGR: rnd(8, 12) });
-      const slowV = renderComp(seg, { ...p, release: fast + level, threshold: fastV.params.threshold });
+      const fast = rnd(50, 80), slow = Math.min(1100, fast + level);
+      const p = { model: 'fet', ratio: 4, attackUs: fetAttackUs(rnd(4, 6)) };
+      const fastV = renderComp(seg, { ...p, releaseMs: fast, targetGR: rnd(8, 12) });
+      const slowV = renderComp(seg, { ...p, releaseMs: slow, threshold: fastV.params.threshold });
       const a = assign(fastV, slowV);
       a.names = { [a.correct]: 'Faster release', [a.correct === 'A' ? 'B' : 'A']: 'Slower release' };
-      a.explain = 'A fast release lets the level spring back up between hits, so tails, room sound and noise swell up after each loud moment: that is pumping or breathing. A slow release stays turned down longer, which sounds steadier but flatter.';
+      a.explain = 'A fast release lets the level spring back up between hits, so tails, room sound and noise swell after each loud moment (pumping or breathing), and on bass a very fast release starts to ride the waveform and adds grit. A slow release stays turned down longer, which sounds steadier but flatter. Like the hardware, the release also slows down by itself after long stretches of heavy compression.';
       return a;
     },
   },
   {
-    id: 'c5', name: 'Ratio and limiting', unit: '×', scale: 'log', start: 10, min: 1.08, max: 30, steps: [1.6, 1.3, 1.15, 1.07], prefer: null,
-    desc: 'Both versions have the same peak gain reduction. One uses a gentler ratio, the other a harder one, up to limiting.',
-    question: 'Which version has the HIGHER ratio (closer to a limiter)?',
-    level: v => `ratio ×${fmtNum(v)}`,
-    score: v => `You can hear a ratio change of ×${fmtNum(v)} (for example 2:1 vs ${fmtNum(2 * v)}:1)`,
+    id: 'c5', name: 'Ratio buttons (FET 76-style)', unit: 'of 7', scale: 'lin', start: 6, min: 1, max: 7, steps: [1, 1, 1, 1], prefer: null,
+    desc: 'A FET 76-style with the same Attack and Release, set for the same peak gain reduction. Only the ratio button changes: 4:1, 8:1, 12:1, 20:1, or all buttons in. Level 7 is 4:1 vs all buttons, level 1 is 12:1 vs 20:1.',
+    question: 'Which version has the HIGHER ratio (closer to all buttons in)?',
+    level: v => ratioPairName(v),
+    score: v => `You can tell ${ratioPairName(v)} apart (level ${fmtNum(v)} of 7)`,
     dryAllowed: true,
     build(level, seg) {
-      const r0 = rnd(1.5, 2.5), gr = rnd(6, 9), p = { attack: 1, release: 80, knee: 3 };
-      const hi = renderComp(seg, { ...p, ratio: Math.min(r0 * level, 60), targetGR: gr });
-      const lo = renderComp(seg, { ...p, ratio: r0, targetGR: gr });
-      const a = assign(hi, lo);
-      a.names = { [a.correct]: 'Higher ratio', [a.correct === 'A' ? 'B' : 'A']: 'Lower ratio' };
-      a.explain = 'At the same peak gain reduction, a low ratio starts working on medium-loud material too and gently shapes the whole performance. A high ratio leaves everything below the threshold alone and slams only the peaks flat: busier, more "held" peaks with untouched quieter parts.';
+      const [lo, hi] = ratioPair(level), gr = rnd(7, 10);
+      const p = { model: 'fet', attackUs: fetAttackUs(3), releaseMs: fetReleaseMs(5) };
+      const hiV = renderComp(seg, { ...p, ratio: hi, targetGR: gr });
+      const loV = renderComp(seg, { ...p, ratio: lo, targetGR: gr });
+      const a = assign(hiV, loV);
+      a.names = { [a.correct]: 'Higher ratio: ' + fetRatioName(hi), [a.correct === 'A' ? 'B' : 'A']: 'Lower ratio: ' + fetRatioName(lo) };
+      a.explain = hi === 'all'
+        ? 'All buttons in drops the threshold, lets transients poke through before slamming them, and pushes the loudest peaks down even further than they went up. It sounds aggressive and distorted: the room and cymbals jump forward and everything feels smashed.'
+        : 'At the same peak gain reduction, 4:1 has a soft knee and starts working on medium-loud material too, so it shapes the whole performance gently. The higher buttons have harder knees: quieter parts are left alone and only the peaks get pinned, which sounds more held and controlled at the top.';
+      return a;
+    },
+  },
+  {
+    id: 'c6', name: 'FET or opto', unit: 'dB', scale: 'lin', start: 10, min: 1, max: 16, steps: [3, 1.5, 0.75, 0.4], prefer: null,
+    desc: 'Same peak gain reduction through two different units: a FET 76-style (4:1, attack 3, release 5) and an Opto 2A-style in Compress mode. The gain reduction shrinks as you get it right.',
+    question: 'Which version is the FET 76-style?',
+    level: v => `${fmtNum(v)} dB gain reduction on each`,
+    score: v => `You can tell a FET from an opto at ${fmtNum(v)} dB of gain reduction`,
+    dryAllowed: true,
+    build(level, seg) {
+      const fet = renderComp(seg, { ...FET_TYPICAL(), targetGR: level });
+      const opto = renderComp(seg, { ...OPTO_TYPICAL(), targetGR: level });
+      const a = assign(fet, opto);
+      a.names = { [a.correct]: 'FET 76-style', [a.correct === 'A' ? 'B' : 'A']: 'Opto 2A-style' };
+      a.explain = 'The FET reacts in well under a millisecond and recovers quickly: transients get shaved, the space between hits comes up, and it adds bite and grit. The opto takes about 10 ms to react and seconds to fully recover, so transients get through and it levels the overall phrase smoothly, with a softer, warmer sound. On the meter the FET line is spiky and the opto line is slow and rounded.';
       return a;
     },
   },
@@ -1086,7 +1238,7 @@ function runThreshold(run, skill) {
 }
 function bestThreshold(id) { const r = skState(id).runs; return r.length ? Math.min(...r.map(x => x.threshold)) : null; }
 function latestThreshold(id) { const r = skState(id).runs; return r.length ? r[r.length - 1].threshold : null; }
-function isUnlocked(i) { return store.settings.unlockAll || i === 0 || skState(SKILLS[i - 1].id).runs.length > 0; }
+function isUnlocked(i) { if (store.settings.unlockAll || i === 0) return true; const st = skState(SKILLS[i - 1].id); return st.runs.length > 0 || (st.legacy || []).length > 0; }
 
 /* =====================================================================
    Trainer UI
@@ -1120,6 +1272,7 @@ function renderTrainer() {
   const s = curSkill, run = skState(s.id).run;
   $('skillTitle').textContent = `${SKILLS.indexOf(s) + 1}. ${s.name}`;
   $('skillDesc').textContent = s.desc;
+  unitLbl.hidden = !s.units;
   $('levelBadge').textContent = run ? 'Level: ' + s.level(run.value) : '';
   $('runMeta').textContent = run ? `Run: question ${run.trials + (state === 'question' ? 1 : 0)} · reversals ${run.reversals.length}/${REVERSALS} · ${run.trials ? Math.round(100 * run.correct / run.trials) : 0}% right` + (q ? ` · Audio: ${q.seg.src.name}${q.seg.src.builtin ? '' : ' @ ' + q.seg.start.toFixed(1) + ' s'}` : '') : '';
   $('questionText').textContent = state === 'idle' ? 'Press Start to begin.' : state === 'preparing' ? 'Preparing audio…' : s.question;
@@ -1135,6 +1288,15 @@ function renderTrainer() {
   ['A', 'B', 'D'].forEach(k => $('l' + k).classList.toggle('on', Player.playing && Player.current === k));
 }
 Player.onChange = renderTrainer;
+// Unit picker for the steps that work with either compressor (made here so the page layout stays untouched)
+const unitLbl = document.createElement('label');
+unitLbl.className = 'small muted'; unitLbl.id = 'unitLbl'; unitLbl.textContent = 'Unit ';
+const unitSel = document.createElement('select'); unitSel.id = 'unitSel';
+unitSel.innerHTML = UNIT_CHOICES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+unitSel.value = store.settings.compUnit;
+unitSel.onchange = () => { store.settings.compUnit = unitSel.value; save(); if (state === 'question' || state === 'answered') startQuestion(); };
+unitLbl.appendChild(unitSel);
+$('sourceSel').parentNode.before(unitLbl);
 
 async function startQuestion() {
   const s = curSkill, st = skState(s.id);
@@ -1161,6 +1323,7 @@ async function startQuestion() {
   renderTrainer(); renderLadder();
 }
 
+const lcFirst = (t) => /^[A-Z][A-Z0-9]/.test(t) ? t : t[0].toLowerCase() + t.slice(1);
 function answer(choice) {
   if (state !== 'question') return;
   const s = curSkill, st = skState(s.id), run = st.run;
@@ -1174,7 +1337,7 @@ function answer(choice) {
   const other = q.correct === 'A' ? 'B' : 'A';
   const row = (k) => { const v = q.versions[k]; return `<tr><td class="tag${k}">${k}</td><td>${q.names[k]}</td><td class="muted">${fmtP(v.params)}</td><td>${v.params ? `Peak GR ${v.peakGR.toFixed(1)} dB · avg ${v.avgGR.toFixed(1)} dB` : ''}</td></tr>`; };
   const nextNote = run.done ? '' : (run.value < before ? 'Next one gets harder.' : run.value > before ? 'Next one gets easier.' : 'One more right in a row and it gets harder.');
-  fb.innerHTML = `<div class="head">${correct ? '✓ Right' : '✗ Not this time'}: ${q.correct} was the ${q.names[q.correct].toLowerCase()} version.</div>
+  fb.innerHTML = `<div class="head">${correct ? '✓ Right' : '✗ Not this time'}: ${q.correct} was the ${lcFirst(q.names[q.correct])} version.</div>
     <div class="small muted">You answered ${choice}. This question was set at ${s.level(before)}. ${nextNote}</div>
     <table>${row('A')}${row('B')}</table>
     <div class="small">${q.explain}</div>
