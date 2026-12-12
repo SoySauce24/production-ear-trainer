@@ -19,6 +19,10 @@
   // Sign-in: set the APP_PASSWORD secret in the dashboard (Worker > Settings > Variables and Secrets).
   // Never put the password in this file. Keep the vars below empty unless you switch to Cloudflare Access.
   "keep_vars": true,
+  // Pull request previews (Workers Builds runs `wrangler preview` for branches other than main).
+  // Left empty on purpose: a preview gets the site's files only, with no KV binding and no password,
+  // so a preview can never read or change your real audio library. Its cloud library stays switched off.
+  "previews": {},
   "vars": {
     "ACCESS_TEAM_DOMAIN": "",
     "ACCESS_AUD": "",

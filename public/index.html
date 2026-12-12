@@ -3,96 +3,200 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ear Trainer: Compression</title>
+<title>Ear Trainer</title>
 <style>
+  /* Palette: a deep blue-grey base with one blue accent for ear training (amber for the live board).
+     A is always blue and B always orange, everywhere they appear. Text colours meet WCAG AA on the cards. */
   :root {
-    --bg: #14161b; --card: #1e222a; --card2: #262b35; --line: #333a47;
-    --text: #e8ebf0; --muted: #9aa3b2; --accent: #7cb2ff;
-    --a: #6aa9ff; --b: #ffb35c; --dry: #b9c0cc; --ok: #4cc38a; --bad: #ff6b6b;
+    --bg: #0e1015; --bg2: #12151b; --card: #181c24; --card2: #212732; --card3: #2a313e; --line: #2b3240; --line2: #3a4354;
+    --text: #edf0f5; --muted: #a2abba; --faint: #737d8e; --accent: #6ea8ff; --accent2: #4d8ff5; --accent-soft: #6ea8ff1f;
+    --a: #5ea2ff; --b: #ffa94d; --dry: #b4bccb; --ok: #3ccf8e; --bad: #ff6b6b; --warn: #ffb547;
+    --radius: 14px; --shadow: 0 1px 0 #ffffff08 inset, 0 8px 24px #0006;
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-  header h1 { font-size: 18px; margin: 0 12px 0 0; font-weight: 650; }
-  nav { display: flex; gap: 4px; }
-  nav button { background: none; border: 0; color: var(--muted); padding: 8px 12px; border-radius: 8px; cursor: pointer; font: inherit; }
-  nav button.active { background: var(--card2); color: var(--text); }
+  html { background: var(--bg); }
+  body { margin: 0; min-height: 100vh; background: radial-gradient(1200px 500px at 70% -200px, #1c2a44 0%, transparent 70%), var(--bg); color: var(--text); font: 15.5px/1.55 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  body.mode-board { background: radial-gradient(1200px 500px at 70% -200px, #3a2a14 0%, transparent 70%), var(--bg); }
+  ::selection { background: #6ea8ff55; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* header */
+  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px; padding: 10px 24px; border-bottom: 1px solid var(--line); flex-wrap: wrap; background: #0e1015d9; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  header h1 { font-size: 17px; margin: 0 8px 0 0; font-weight: 700; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  header h1 .logo { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg, #6ea8ff, #8b6cff); display: grid; place-items: center; box-shadow: 0 4px 12px #6ea8ff40; }
+  body.mode-board header h1 .logo { background: linear-gradient(135deg, #ffc061, #ff8a3d); box-shadow: 0 4px 12px #ffb54740; }
+  nav { display: flex; gap: 2px; }
+  nav button { background: none; border: 0; color: var(--muted); padding: 8px 14px; border-radius: 9px; cursor: pointer; font: inherit; font-weight: 550; transition: color .12s, background .12s; }
+  nav button:hover:not(.active) { color: var(--text); background: var(--card); }
+  nav button.active { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px #6ea8ff40; }
   .spacer { flex: 1; }
-  .today { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
-  .today .bar { width: 120px; height: 6px; background: var(--card2); border-radius: 3px; overflow: hidden; }
-  .today .bar div { height: 100%; background: var(--ok); width: 0; }
-  select, input[type=number] { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; }
-  button.btn { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; }
-  button.btn:hover:not(:disabled) { border-color: var(--accent); }
-  button.btn:disabled { opacity: .4; cursor: default; }
-  button.primary { background: var(--accent); color: #0d1320; border-color: var(--accent); font-weight: 600; }
-  main { padding: 20px; max-width: 1200px; margin: 0 auto; }
+  .today { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .today b { color: var(--text); font-weight: 650; }
+  .today .bar { width: 110px; height: 6px; background: var(--card2); border-radius: 3px; overflow: hidden; }
+  .today .bar div { height: 100%; background: linear-gradient(90deg, #2fb87a, var(--ok)); width: 0; border-radius: 3px; transition: width .4s; }
+
+  /* form controls */
+  select, input[type=number], input[type=password], input[type=text], input:not([type]) { background: var(--card2); color: var(--text); border: 1px solid var(--line2); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 14px; }
+  select { padding-right: 28px; -webkit-appearance: none; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23a2abba' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; cursor: pointer; }
+  select:hover, input:hover { border-color: #4a5468; }
+  input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; vertical-align: middle; cursor: pointer; }
+  button.btn, label.btn { background: var(--card2); color: var(--text); border: 1px solid var(--line2); border-radius: 9px; padding: 8px 15px; font: inherit; font-size: 14.5px; font-weight: 550; cursor: pointer; transition: border-color .12s, background .12s, transform .05s; display: inline-block; }
+  button.btn:hover:not(:disabled), label.btn:hover { border-color: var(--accent); background: var(--card3); }
+  button.btn:active:not(:disabled) { transform: translateY(1px); }
+  button.btn:disabled { opacity: .38; cursor: default; }
+  button.primary { background: linear-gradient(180deg, #7db2ff, var(--accent2)); color: #071226; border-color: transparent; font-weight: 700; box-shadow: 0 4px 14px #4d8ff533; }
+  button.primary:hover:not(:disabled) { background: linear-gradient(180deg, #92bfff, #5b9bff); border-color: transparent; }
+  body.mode-board button.primary { background: linear-gradient(180deg, #ffc56b, #f39a2c); color: #1d1300; box-shadow: 0 4px 14px #ffb54733; }
+  main { padding: 24px; max-width: 1240px; margin: 0 auto; }
   section[hidden], [hidden] { display: none !important; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
-  .train-grid { display: grid; grid-template-columns: 280px 1fr; gap: 20px; align-items: start; }
-  .ladder { display: flex; flex-direction: column; gap: 8px; }
-  .step { padding: 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); cursor: pointer; }
-  .step.active { border-color: var(--accent); background: var(--card2); }
-  .step.locked { opacity: .45; cursor: not-allowed; }
-  .step .t { font-weight: 600; }
-  .step .s { color: var(--muted); font-size: 13px; }
+  .card { background: linear-gradient(180deg, #1b2029, var(--card)); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
+  h2 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -.015em; }
   .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  h2 { margin: 0; font-size: 20px; }
-  .badge { background: var(--card2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 13px; color: var(--muted); }
+  .badge { background: var(--card2); border: 1px solid var(--line2); border-radius: 999px; padding: 2px 10px; font-size: 12.5px; color: var(--muted); font-weight: 550; }
+  .badge:empty { display: none; }
   .muted { color: var(--muted); }
-  .small { font-size: 13px; }
-  .question { font-size: 18px; margin: 16px 0 12px; font-weight: 600; }
-  .listen { display: flex; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
-  .lbtn { min-width: 110px; padding: 14px 18px; font-size: 16px; border-radius: 10px; border: 2px solid var(--line); background: var(--card2); color: var(--text); cursor: pointer; font-weight: 600; }
-  .lbtn.on[data-k=A] { border-color: var(--a); box-shadow: 0 0 0 3px #6aa9ff33; }
-  .lbtn.on[data-k=B] { border-color: var(--b); box-shadow: 0 0 0 3px #ffb35c33; }
-  .lbtn.on[data-k=D] { border-color: var(--dry); }
+  .small { font-size: 13.5px; }
+  .eyebrow { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  kbd { background: var(--card2); border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 5px; padding: 0 6px; font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); }
+
+  /* train */
+  .train-grid { display: grid; grid-template-columns: 290px 1fr; gap: 24px; align-items: start; }
+  .ladder { display: flex; flex-direction: column; gap: 8px; }
+  .step { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); cursor: pointer; transition: border-color .12s, background .12s; position: relative; }
+  .step:hover:not(.locked) { border-color: var(--line2); background: var(--card2); }
+  .step .n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--card3); color: var(--muted); margin-top: 1px; }
+  .step.done .n { background: #3ccf8e26; color: var(--ok); }
+  .step.active { border-color: var(--accent); background: linear-gradient(90deg, #6ea8ff17, var(--card2)); box-shadow: inset 3px 0 0 var(--accent); }
+  .step.active .n { background: var(--accent); color: #071226; }
+  .step.locked { opacity: .5; cursor: not-allowed; }
+  .step .t { font-weight: 650; }
+  .step .s { color: var(--muted); font-size: 13px; line-height: 1.4; margin-top: 2px; }
+  .trainer { padding: 22px 24px; }
+  .trainer .desc { margin-top: 8px; max-width: 760px; }
+  .question { font-size: 20px; margin: 18px 0 14px; font-weight: 650; letter-spacing: -.01em; line-height: 1.35; }
+  .listen { display: flex; gap: 10px; margin: 10px 0; flex-wrap: wrap; align-items: stretch; }
+  #playBtn { min-width: 120px; font-size: 16px; border-radius: 12px; }
+  .lbtn { --k: var(--dry); min-width: 112px; padding: 12px 18px 10px; font-size: 20px; line-height: 1.1; border-radius: 12px; border: 1px solid var(--line2); border-top: 3px solid var(--k); background: var(--card2); color: var(--text); cursor: pointer; font-weight: 750; transition: box-shadow .12s, background .12s; }
+  .lbtn[data-k=A] { --k: var(--a); } .lbtn[data-k=B] { --k: var(--b); }
+  .lbtn[data-k=A], .tagA { color: var(--a); } .lbtn[data-k=B], .tagB { color: var(--b); }
+  .tagA, .tagB { font-weight: 700; }
+  .lbtn:hover:not(:disabled) { background: var(--card3); }
+  .lbtn.on { border-color: var(--k); background: color-mix(in srgb, var(--k) 16%, var(--card2)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--k) 25%, transparent), 0 6px 18px color-mix(in srgb, var(--k) 25%, transparent); }
   .lbtn:disabled { opacity: .35; cursor: default; }
-  .lbtn .sub { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
-  #playBtn { min-width: 110px; }
-  canvas#meter { width: 100%; height: 150px; background: #171a20; border-radius: 10px; border: 1px solid var(--line); display: block; margin: 8px 0; }
-  .answer { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
-  .answer .btn { padding: 12px 22px; font-size: 16px; }
-  #feedback { margin-top: 14px; padding: 14px; border-radius: 10px; background: var(--card2); border-left: 4px solid var(--muted); }
-  #feedback.ok { border-left-color: var(--ok); }
-  #feedback.bad { border-left-color: var(--bad); }
+  .lbtn .sub { display: block; font-size: 11.5px; font-weight: 500; color: var(--faint); margin-top: 4px; letter-spacing: .02em; }
+  canvas#viz { width: 100%; height: 250px; background: radial-gradient(800px 200px at 50% 0%, #151c28, transparent), linear-gradient(180deg, #10141b, #0c0f14); border-radius: 14px; border: 1px solid var(--line); display: block; margin: 14px 0 12px; box-shadow: inset 0 1px 0 #ffffff06; }
+  @media (max-width: 700px) { canvas#viz { height: 220px; } }
+  /* stages on the training path */
+  .stage { --sc: var(--accent); border-radius: 14px; border: 1px solid var(--line); background: var(--bg2); overflow: hidden; transition: border-color .2s; }
+  .stage.current { border-color: color-mix(in srgb, var(--sc) 45%, var(--line)); box-shadow: 0 6px 22px color-mix(in srgb, var(--sc) 10%, transparent); }
+  .stage-head { display: flex; gap: 12px; align-items: center; padding: 11px 13px; cursor: pointer; user-select: none; }
+  .stage-head:hover { background: #ffffff05; }
+  .stage.locked .stage-head { cursor: default; opacity: .6; }
+  .stage-head .ring { width: 36px; height: 36px; flex: none; transform: rotate(-90deg); }
+  .ring .bg { fill: none; stroke: var(--card3); stroke-width: 3.5; }
+  .ring .fg { fill: none; stroke: var(--sc); stroke-width: 3.5; stroke-linecap: round; transition: stroke-dasharray .6s cubic-bezier(.2,.8,.2,1); }
+  .ring text { transform: rotate(90deg); transform-origin: 18px 18px; fill: var(--text); font: 700 13px Inter, system-ui, sans-serif; }
+  .stage-name { font-weight: 700; letter-spacing: -.01em; }
+  .stage-sub { color: var(--muted); font-size: 12.5px; line-height: 1.35; margin-top: 1px; }
+  .stage-head .chev { margin-left: auto; color: var(--faint); transition: transform .2s; }
+  .stage.expanded .chev { transform: rotate(90deg); }
+  .steps { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s ease; }
+  .stage.expanded .steps { grid-template-rows: 1fr; }
+  .steps > div { overflow: hidden; display: flex; flex-direction: column; gap: 6px; padding: 0 8px; }
+  .stage.expanded .steps > div { padding-bottom: 8px; }
+  .steps .step { padding: 9px 11px; background: var(--card); }
+  .steps .step.active { border-color: var(--sc); background: linear-gradient(90deg, color-mix(in srgb, var(--sc) 12%, transparent), var(--card2)); box-shadow: inset 3px 0 0 var(--sc); }
+  .steps .step.active .n { background: var(--sc); color: #071226; }
+  .steps .step .n { width: 24px; height: 24px; font-size: 12px; }
+  .stagechip { --sc: var(--accent); display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--sc); background: color-mix(in srgb, var(--sc) 12%, transparent); border: 1px solid color-mix(in srgb, var(--sc) 30%, transparent); padding: 4px 11px; border-radius: 999px; }
+  .stagechip::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--sc); box-shadow: 0 0 8px var(--sc); }
+  .runbar { display: flex; align-items: center; gap: 14px; margin-top: 8px; flex-wrap: wrap; min-height: 22px; }
+  #runTrack svg { display: block; }
+  #runTrack .new { animation: pop .45s cubic-bezier(.2,1.6,.4,1); transform-box: fill-box; transform-origin: center; }
+  @keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+  /* answer feedback */
+  .lbtn.right, #ansA.right, #ansB.right { border-color: var(--ok) !important; box-shadow: 0 0 0 3px #3ccf8e33; }
+  .lbtn.right::after, #ansA.right::after, #ansB.right::after { content: ' ✓'; color: var(--ok); }
+  .lbtn.wrong, #ansA.wrong, #ansB.wrong { animation: shake .4s; border-color: var(--bad) !important; }
+  @keyframes shake { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+  #feedback:not([hidden]), .runbox:not([hidden]) { animation: rise .35s cubic-bezier(.2,.8,.2,1); }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .question { transition: opacity .2s; }
+  .progstage { margin: 26px 0 12px; display: flex; align-items: center; gap: 10px; }
+  .progstage:first-child { margin-top: 6px; }
+  .progstage h3 { margin: 0; font-size: 16px; letter-spacing: -.01em; }
+  .progstage .dot { width: 10px; height: 10px; border-radius: 50%; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  .answer { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
+  .answer .btn { padding: 11px 22px; font-size: 16px; }
+  #ansA, #ansB { min-width: 72px; font-weight: 750; font-size: 18px; }
+  #ansA { color: var(--a); } #ansB { color: var(--b); }
+  #ansA:hover:not(:disabled) { border-color: var(--a); } #ansB:hover:not(:disabled) { border-color: var(--b); }
+  #feedback { margin-top: 16px; padding: 16px 18px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); border-left: 4px solid var(--muted); }
+  #feedback.ok { border-left-color: var(--ok); background: linear-gradient(90deg, #3ccf8e14, var(--card2) 50%); }
+  #feedback.bad { border-left-color: var(--bad); background: linear-gradient(90deg, #ff6b6b14, var(--card2) 50%); }
   #feedback .head { font-weight: 700; font-size: 17px; margin-bottom: 6px; }
-  #feedback table { border-collapse: collapse; margin: 8px 0; font-size: 13.5px; }
-  #feedback td, #feedback th { padding: 4px 12px 4px 0; text-align: left; }
-  .tagA { color: var(--a); font-weight: 700; } .tagB { color: var(--b); font-weight: 700; }
-  .keys { margin-top: 14px; font-size: 12.5px; color: var(--muted); }
-  kbd { background: var(--card2); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 12px; }
-  .runbox { margin-top: 14px; padding: 14px; border-radius: 10px; background: #1b2a22; border: 1px solid #2c5a41; }
-  .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
-  .skillcard .big { font-size: 26px; font-weight: 700; }
-  .skillcard.focus { border-color: var(--b); }
-  .pbar { height: 6px; background: var(--card2); border-radius: 3px; overflow: hidden; margin: 8px 0; }
-  .pbar div { height: 100%; background: var(--accent); }
-  .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 28px; text-align: center; color: var(--muted); margin-bottom: 16px; }
-  .drop.over { border-color: var(--accent); color: var(--text); }
+  #feedback.ok .head { color: #6ee0aa; } #feedback.bad .head { color: #ff9b9b; }
+  #feedback table { border-collapse: collapse; margin: 8px 0; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  #feedback td, #feedback th { padding: 5px 14px 5px 0; text-align: left; border-bottom: 1px solid var(--line); }
+  #feedback th { color: var(--muted); font-weight: 600; font-size: 12.5px; }
+  .keys { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); line-height: 1.9; }
+  .runbox { margin-top: 16px; padding: 16px 18px; border-radius: 12px; background: linear-gradient(90deg, #3ccf8e1a, #3ccf8e08); border: 1px solid #2c6b4e; }
+  .status { font-size: 13.5px; color: var(--muted); min-height: 20px; margin-top: 6px; }
+
+  /* progress */
+  .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+  .skillcard .big { font-size: 30px; font-weight: 750; letter-spacing: -.02em; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .skillcard.focus { border-color: #ffa94d88; box-shadow: var(--shadow), inset 0 3px 0 var(--b); }
+  .skillcard svg { display: block; max-width: 100%; height: auto; }
+  .pbar { height: 6px; background: var(--card3); border-radius: 3px; overflow: hidden; margin: 10px 0 8px; }
+  .pbar div { height: 100%; background: linear-gradient(90deg, var(--accent2), var(--accent)); border-radius: 3px; }
+
+  /* library */
+  .drop { border: 2px dashed var(--line2); border-radius: var(--radius); padding: 30px 24px; text-align: center; color: var(--muted); margin-bottom: 16px; background: #ffffff03; transition: border-color .15s, background .15s; }
+  .drop::before { content: ''; display: block; width: 40px; height: 40px; margin: 0 auto 10px; border-radius: 12px; background: var(--accent-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%236ea8ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V4M7 9l5-5 5 5M4 20h16'/%3E%3C/svg%3E") center no-repeat; }
+  .drop.over { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
   table.lib { width: 100%; border-collapse: collapse; }
-  table.lib td, table.lib th { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; font-size: 14px; }
-  .setting { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-  .setting label { min-width: 220px; }
-  .modal { position: fixed; inset: 0; background: #000a; display: flex; align-items: center; justify-content: center; z-index: 10; }
+  table.lib td, table.lib th { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; font-size: 14px; }
+  table.lib th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); font-weight: 700; }
+  table.lib tbody tr:not(.grp):hover td { background: #ffffff05; }
+  tr.grp td { background: var(--card2); border-bottom-color: var(--line2); }
+  .libwrap { padding: 6px 8px; }
+  .pick { color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  details > summary { list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before { content: '▸'; display: inline-block; margin-right: 8px; color: var(--muted); transition: transform .15s; }
+  details[open] > summary::before { transform: rotate(90deg); }
+
+  /* settings */
+  .setting { display: flex; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .setting:last-child { border-bottom: 0; }
+  .setting label:first-child { min-width: 260px; font-weight: 550; }
+
+  /* modals */
+  .modal { position: fixed; inset: 0; background: #05070acc; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
   .modal[hidden] { display: none; }
-  .modal .card { max-width: 520px; }
-  a { color: var(--accent); }
-  .pick { color: var(--accent); cursor: pointer; text-decoration: underline; }
-  tr.grp td { background: var(--card2); }
-  .status { font-size: 13px; color: var(--muted); min-height: 18px; }
-  @media (max-width: 860px) { .train-grid { grid-template-columns: 1fr; } }
+  .modal .card { max-width: 540px; box-shadow: 0 24px 60px #000c; }
+  .modal h2 { margin-bottom: 8px; }
+
+  .section-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+  .lead { color: var(--muted); max-width: 760px; margin: 4px 0 18px; }
+  @media (max-width: 900px) { .train-grid { grid-template-columns: 1fr; } main { padding: 16px; } header { position: static; padding: 10px 14px; } .today .bar { width: 70px; } }
+
   /* Ear training / Live board switch. The Live Board Trainer has its own files in board/ and loads on first use. */
-  .modesw { display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 3px; margin-right: 8px; }
-  .modesw button { background: none; border: 0; color: var(--muted); padding: 6px 12px; border-radius: 7px; cursor: pointer; font: inherit; font-weight: 600; }
-  .modesw button.active { background: var(--accent); color: #0d1320; }
-  .modesw button[data-mode=board].active { background: #ffb347; color: #1d1300; }
+  .modesw { display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 11px; padding: 3px; margin-right: 6px; }
+  .modesw button { background: none; border: 0; color: var(--muted); padding: 6px 13px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 14.5px; font-weight: 650; transition: color .12s, background .12s; }
+  .modesw button:hover:not(.active) { color: var(--text); }
+  .modesw button.active { background: var(--accent); color: #071226; }
+  .modesw button[data-mode=board].active { background: var(--warn); color: #1d1300; }
   body.mode-board nav, body.mode-board .today, body.mode-board #profileLbl, body.mode-board #calibBtn { display: none; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Ear Trainer</h1>
+  <h1><span class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#071226" stroke-width="2.4" stroke-linecap="round"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2"/></svg></span>Ear Trainer</h1>
   <div class="modesw" role="tablist" aria-label="Section">
     <button data-mode="ear" class="active">Ear training</button>
     <button data-mode="board">Live board</button>
@@ -105,7 +209,7 @@
   </nav>
   <div class="spacer"></div>
   <div class="today" title="Time spent answering questions today">
-    Today <span id="todayMin">0</span> / 30 min <div class="bar"><div id="todayBar"></div></div>
+    Today <b><span id="todayMin">0</span> / 30 min</b> <div class="bar"><div id="todayBar"></div></div>
   </div>
   <label class="small muted" id="profileLbl">Listening on
     <select id="profileSel">
@@ -121,21 +225,24 @@
 <section id="tab-train">
   <div class="train-grid">
     <div>
-      <div class="muted small" style="margin-bottom:8px">Compression ladder</div>
+      <div class="eyebrow" style="margin:4px 0 10px">Training path</div>
       <div class="ladder" id="ladder"></div>
-      <div class="muted small" style="margin-top:12px">Each step unlocks once the step before it has a measured threshold. Lower thresholds mean sharper ears.</div>
+      <div class="muted small" style="margin-top:14px;line-height:1.5">Start with Levels. Compression and EQ open once all three level steps are measured, and Space, stereo &amp; color opens after the first two steps of both. Inside a stage, each step unlocks when the one before it has a threshold. Lower thresholds mean sharper ears.</div>
     </div>
-    <div class="card">
+    <div class="card trainer" id="trainerCard">
       <div class="row">
-        <h2 id="skillTitle">Compressed or not</h2>
-        <span class="badge" id="levelBadge"></span>
+        <span class="stagechip" id="stageChip"></span>
         <div class="spacer"></div>
         <label class="small muted">Audio
           <select id="sourceSel"></select>
         </label>
       </div>
-      <div class="muted small" id="skillDesc" style="margin-top:6px"></div>
-      <div class="muted small" id="runMeta" style="margin-top:6px"></div>
+      <div class="row" style="margin-top:10px">
+        <h2 id="skillTitle">Louder or quieter</h2>
+        <span class="badge" id="levelBadge"></span>
+      </div>
+      <div class="muted desc" id="skillDesc"></div>
+      <div class="runbar"><div class="muted small" id="runMeta"></div><div id="runTrack"></div></div>
       <div class="question" id="questionText">Press Start to begin.</div>
       <div class="listen">
         <button class="btn primary" id="playBtn">▶ Play</button>
@@ -143,7 +250,7 @@
         <button class="lbtn" data-k="B" id="lB">B<span class="sub">key 2</span></button>
         <button class="lbtn" data-k="D" id="lD">Dry<span class="sub">key 3</span></button>
       </div>
-      <canvas id="meter" width="1000" height="150"></canvas>
+      <canvas id="viz" aria-label="Visualizer: the clip while you listen, then the drill's analysis after you answer"></canvas>
       <div class="answer" id="answerRow">
         <span class="muted">Your answer:</span>
         <button class="btn" id="ansA">A</button>
@@ -155,21 +262,22 @@
       <div class="status" id="status"></div>
       <div id="feedback" hidden></div>
       <div id="runDone" class="runbox" hidden></div>
-      <div class="keys"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> switch A / B / Dry while playing · <kbd>Space</kbd> play or stop · <kbd>Enter</kbd> answer with the version you are hearing, then go to the next question. Loudness is matched, so trust tone and movement, not volume.</div>
+      <div class="keys"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> switch A / B / Dry while playing · <kbd>Space</kbd> play or stop · <kbd>Enter</kbd> answer with the version you are hearing, then go to the next question. Every version is loudness-matched (except in the Levels drills that test level itself), so trust tone and movement, not volume.</div>
     </div>
   </div>
 </section>
 
 <!-- PROGRESS -->
 <section id="tab-progress" hidden>
-  <div class="row" style="margin-bottom:14px"><h2>Your thresholds</h2><span class="badge" id="progProfile"></span></div>
-  <p class="muted small">Each finished run measures the smallest change you can reliably hear. Lower is better. The chart shows every run, oldest on the left.</p>
+  <div class="section-head"><h2>Your thresholds</h2><span class="badge" id="progProfile"></span></div>
+  <p class="lead">Each finished run measures the smallest change you can reliably hear. Lower is better. The chart shows every run, oldest on the left.</p>
   <div class="grid-cards" id="progCards"></div>
 </section>
 
 <!-- LIBRARY -->
 <section id="tab-library" hidden>
-  <h2 style="margin-bottom:12px">Audio library</h2>
+  <div class="section-head"><h2>Audio library</h2></div>
+  <p class="lead">Your own songs and stems make the best training material. Everything is loudness-matched before you hear it.</p>
   <div class="drop" id="drop">
     Drop songs, stems, a folder of stems, or a Cambridge-MT <b>ZIP</b> here, or <label class="pick">choose files<input type="file" id="fileIn" multiple accept="audio/*,.wav,.aif,.aiff,.flac,.mp3,.m4a,.ogg,.zip" hidden></label> or <label class="pick">choose a folder<input type="file" id="folderIn" webkitdirectory multiple hidden></label>.
     <div class="small" style="margin-top:8px">ZIPs are unpacked in the browser. You pick which stems to keep and their types before anything is saved.</div>
@@ -177,7 +285,7 @@
   <div class="status" id="libStatus"></div>
   <div class="small muted" id="cloudStatus"></div>
   <div class="row" id="loginBox" hidden style="margin:8px 0">
-    <input type="password" id="loginPw" placeholder="Library password" autocomplete="current-password" style="background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;min-width:240px">
+    <input type="password" id="loginPw" placeholder="Library password" autocomplete="current-password" style="min-width:240px">
     <button class="btn primary" id="loginBtn">Sign in</button>
   </div>
   <div class="row" style="margin-bottom:10px"><div class="small muted" id="libStorage"></div><div class="spacer"></div><button class="btn" id="logoutBtn" hidden style="padding:3px 10px">Sign out</button></div>
@@ -199,15 +307,18 @@
       </tbody>
     </table>
   </details>
+  <div class="card libwrap">
   <table class="lib">
     <thead><tr><th>Use</th><th>Name</th><th>Type</th><th>Length</th><th></th></tr></thead>
     <tbody id="libBody"></tbody>
   </table>
+  </div>
 </section>
 
 <!-- SETTINGS -->
 <section id="tab-settings" hidden>
-  <h2 style="margin-bottom:12px">Settings</h2>
+  <div class="section-head"><h2>Settings</h2></div>
+  <p class="lead">These apply to the ear-training drills on this device.</p>
   <div class="card">
     <div class="setting"><label for="loopSec">Clip length for your files (seconds)</label><input type="number" id="loopSec" min="3" max="12" step="1"></div>
     <div class="setting"><label for="autoPlay">Keep playing into the next question</label><input type="checkbox" id="autoPlay"></div>
@@ -227,9 +338,9 @@
 <div class="modal" id="importModal" hidden>
   <div class="card" style="max-width:780px;width:95%;max-height:88vh;overflow:auto">
     <h2>Import audio</h2>
-    <p class="small muted">Untick anything you don't want, and check each type. The attack drill uses drums, the release drill uses bass and vocals, and the other drills use everything.</p>
+    <p class="small muted">Untick anything you don't want, and check each type. The attack drill uses drums, the release drill uses bass and vocals, and the other drills use everything. Group stems as a session: a session with three or more stems also feeds the mix drills (balance, pan and width), which move one stem at a time.</p>
     <div class="setting" id="impDestRow"><label for="impDest">Save to</label><select id="impDest"><option value="cloud">My private cloud library (every device)</option><option value="local">This browser only</option></select></div>
-    <div class="setting" id="impSessionRow"><label for="impSession">Group these as a session (optional)</label><input id="impSession" placeholder="e.g. Moosmusic" style="background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:inherit"></div>
+    <div class="setting" id="impSessionRow"><label for="impSession">Group these as a session (optional)</label><input id="impSession" placeholder="e.g. Moosmusic"></div>
     <div class="setting" id="impBusRow"><label for="impBus">Make a drum bus</label><input type="checkbox" id="impBus" checked><span class="small muted">Sums all the drum tracks of a session into one source, the way you'd compress a drum bus.</span></div>
     <table class="lib"><thead><tr><th><input type="checkbox" id="impAll" checked title="All"></th><th>File</th><th>Type</th><th>Size</th></tr></thead><tbody id="impBody"></tbody></table>
     <div class="row" style="margin-top:12px"><span id="impSummary" class="muted small"></span><div class="spacer"></div><button class="btn" id="impCancel">Cancel</button><button class="btn primary" id="impGo">Import</button></div>
@@ -317,24 +428,124 @@ function sidechain(chs) {
   }
   return sc;
 }
-// Feed-forward log-domain compressor (soft knee, smooth-branching attack/release).
-// Returns the gain reduction in dB (positive numbers) for every sample.
-function grCurve(sc, sr, p, out = new Float32Array(sc.length)) {
-  const T = p.threshold, slope = 1 - 1 / p.ratio, W = Math.max(p.knee ?? 6, 0.01);
-  const aA = Math.exp(-1 / (Math.max(p.attack, 0.01) * 0.001 * sr));
-  const aR = Math.exp(-1 / (Math.max(p.release, 1) * 0.001 * sr));
-  let y = 0;
+/* ---------------------------------------------------------------------
+   Hardware-style compressor models. Every drill runs through one of these,
+   so what you learn carries over to the units you'll actually reach for.
+   Each model returns gain reduction in dB (positive) for every sample.
+   --------------------------------------------------------------------- */
+// Soft-knee static curve: dB of gain reduction for a level d dB over the threshold
+function kneeGR(d, slope, W) {
+  if (2 * d <= -W) return 0;
+  if (2 * d >= W) return slope * d;
+  const e = d + W / 2; return slope * e * e / (2 * W);
+}
+
+/* FET 76-style: modeled on the 1176 (Rev D/E) and its plug-in versions such as the BF-76.
+   - Fixed threshold: the Input knob drives the signal into it. We solve for the Input that gives the target gain reduction.
+   - Attack knob 1-7 runs 800 µs to 20 µs, Release knob 1-7 runs 1.1 s to 50 ms (clockwise is faster, as on the hardware).
+   - Ratio buttons 4, 8, 12, 20. The knee gets harder as the ratio goes up, and the higher ratios lose a little attack speed.
+   - Program-dependent release: after long stretches of heavy compression the release slows down (up to 2.5x, ~0.8 s transition).
+   - All buttons in: the threshold drops, the ratio sits between 12 and 20 and then folds back (loud peaks get pushed down
+     further than they went up), the attack lags so transients poke through, the release speeds up and distortion jumps.
+   - Color: FET distortion (mostly 2nd harmonic) that grows with gain reduction, plus the class-A output stage and
+     transformer (gentle odd-order saturation). Fast attack and release also ride the waveform on low notes: that's the grit. */
+const FET_KNEE = { 4: 12, 8: 9, 12: 7, 20: 5 };
+const FET_RATIOS = [4, 8, 12, 20, 'all'];
+const fetAttackUs = k => 800 * Math.pow(20 / 800, (k - 1) / 6);
+const fetReleaseMs = k => 1100 * Math.pow(50 / 1100, (k - 1) / 6);
+const fetAttackKnob = us => 1 + 6 * Math.log(us / 800) / Math.log(20 / 800);
+const fetReleaseKnob = ms => 1 + 6 * Math.log(ms / 1100) / Math.log(50 / 1100);
+const fetRatioName = r => r === 'all' ? 'all buttons in' : r + ':1';
+function fetStatic(d, ratio) {
+  if (ratio === 'all') { const dd = d + 4; return kneeGR(dd, 1 - 1 / 16, 4) + (dd > 8 ? 0.3 * (dd - 8) : 0); }
+  return kneeGR(d, 1 - 1 / ratio, FET_KNEE[ratio]);
+}
+function fetGR(seg, p, out = new Float32Array(seg.sc.length)) {
+  const sc = seg.sc, sr = seg.sr, T = p.threshold, r = p.ratio, all = r === 'all';
+  const atk = p.attackUs * 1e-6 * (all ? 4 : r >= 12 ? 1.25 : 1);
+  const rel = p.releaseMs * 1e-3 * (all ? 0.75 : 1);
+  const aA = Math.exp(-1 / Math.max(atk * sr, 0.3));
+  const aRf = Math.exp(-1 / (rel * sr)), aRs = Math.exp(-1 / (rel * 2.5 * sr)), aM = Math.exp(-1 / (0.8 * sr));
+  let y = 0, m = 0;
   for (let i = 0; i < sc.length; i++) {
-    const d = sc[i] - T;
-    let g;
-    if (2 * d < -W) g = 0;
-    else if (2 * d > W) g = slope * d;
-    else { const e = d + W / 2; g = slope * e * e / (2 * W); }
-    y = g > y ? aA * y + (1 - aA) * g : aR * y + (1 - aR) * g;
+    const g = fetStatic(sc[i] - T, r);
+    if (g > y) y = aA * y + (1 - aA) * g;
+    else { const a = aRf + (aRs - aRf) * m; y = a * y + (1 - a) * g; }
+    m = aM * m + (1 - aM) * clamp((y - 6) / 10, 0, 1); // only long, heavy compression slows the release
     out[i] = y;
   }
   return out;
 }
+
+/* Opto 2A-style: modeled on the LA-2A and its plug-in versions such as the BF-2A.
+   - Feedback design: the detector listens to the output. That's why its ratio is soft and changes with the material.
+   - Peak Reduction sets the amount (we solve for it). Compress is about 3:1, Limit about 10:1, both with very wide knees.
+   - The optical cell: about 10 ms average attack. Release in two stages: the first half in about 60 ms, the rest over
+     1 to 15 seconds, slower the longer and harder it has been working. It has no attack, release or ratio knobs.
+   - Color: tube make-up stage (a gentle 2nd harmonic) and soft transformer saturation. */
+const OPTO_BLOCK = 16; // the cell is slow, so it runs at a control rate of SR/16
+function optoPrep(seg) {
+  if (seg.opto) return seg.opto;
+  const B = OPTO_BLOCK, n = seg.chs[0].length, nb = Math.ceil(n / B), pow = new Float32Array(nb);
+  for (let b = 0; b < nb; b++) {
+    let s = 0; const e = Math.min(n, (b + 1) * B);
+    for (let i = b * B; i < e; i++) { let m = 0; for (const ch of seg.chs) { const a = ch[i] * ch[i]; if (a > m) m = a; } s += m; }
+    pow[b] = s / (e - b * B);
+  }
+  return seg.opto = { B, pow };
+}
+function optoGR(seg, p, out = new Float32Array(seg.chs[0].length)) {
+  const { B, pow } = optoPrep(seg), sr = seg.sr / B, T = p.threshold;
+  const k = p.mode === 'limit' ? 9 : 2, W = p.mode === 'limit' ? 8 : 14;
+  const co = t => Math.exp(-1 / (t * sr));
+  const aEnv = co(0.001), aAtk = co(0.010), aFast = co(0.030), aMup = co(2.5), aMdn = co(8);
+  let env = 0, F = 0, S = 0, m = 0, prev = 0;
+  for (let b = 0; b < pow.length; b++) {
+    // feedback: the detector sees the output, i.e. the input after the cell's current gain reduction
+    env = aEnv * env + (1 - aEnv) * pow[b] * Math.pow(10, -(F + S) / 10);
+    const tgt = k * kneeGR(10 * Math.log10(env + 1e-12) - T, 1, W) / 2; // the cell's fast and slow halves
+    F = tgt > F ? aAtk * F + (1 - aAtk) * tgt : aFast * F + (1 - aFast) * tgt;
+    const aSlow = co((1 + 14 * m) / 3);
+    S = tgt > S ? aAtk * S + (1 - aAtk) * tgt : aSlow * S + (1 - aSlow) * tgt;
+    const gr = F + S, mt = Math.min(1, gr / 10);
+    m = mt > m ? aMup * m + (1 - aMup) * mt : aMdn * m + (1 - aMdn) * mt; // memory: how long and how hard it has worked
+    const s0 = b * B, e = Math.min(out.length, s0 + B);
+    for (let i = s0; i < e; i++) out[i] = prev + (gr - prev) * (i - s0 + 1) / B;
+    prev = gr;
+  }
+  return out;
+}
+
+// Analog color after the gain element: even-order (h2, optionally growing with gain reduction) into a saturating
+// output stage, then a DC blocker. Levels are set the way the Output/Gain knob would: peaks back up near -2 dBFS.
+function colorize(chs, gr, from, sr, h2base, h2perDb, drive) {
+  const norm = 0.8 / (peakOf(chs) || 1), R = Math.exp(-2 * Math.PI * 2 / sr);
+  for (const ch of chs) {
+    let xp = 0, yp = 0;
+    for (let i = 0; i < ch.length; i++) {
+      const x = ch[i] * norm, h2 = h2base + h2perDb * gr[i + from];
+      const v = Math.tanh(drive * (x + h2 * x * x)) / drive;
+      const y = v - xp + R * yp; xp = v; yp = y;
+      ch[i] = y / norm;
+    }
+  }
+}
+
+const knobDb = (T) => T >= 60 ? 'all the way down (no gain reduction)' : (T <= 0 ? '+' : '−') + Math.abs(T).toFixed(1) + ' dB';
+const COMP_MODELS = {
+  fet: {
+    name: 'FET 76-style',
+    gr: fetGR,
+    color: (chs, gr, from, sr, p) => { const all = p.ratio === 'all'; colorize(chs, gr, from, sr, 0.004, all ? 0.006 : 0.002, all ? 1.0 : 0.35); },
+    label: p => `FET 76-style · ${fetRatioName(p.ratio)} · Attack ${fetAttackKnob(p.attackUs).toFixed(1)} (${Math.round(p.attackUs)} µs) · Release ${fetReleaseKnob(p.releaseMs).toFixed(1)} (${Math.round(p.releaseMs)} ms) · Input ${knobDb(p.threshold)}`,
+  },
+  opto: {
+    name: 'Opto 2A-style',
+    gr: optoGR,
+    color: (chs, gr, from, sr) => colorize(chs, gr, from, sr, 0.015, 0, 0.3),
+    label: p => `Opto 2A-style · ${p.mode === 'limit' ? 'Limit' : 'Compress'} · Peak Reduction ${knobDb(p.threshold)}`,
+  },
+};
 // "Peak" GR = 99th percentile (what a meter's peaks read); avg = mean over the clip
 function grStats(gr, from = 0) {
   const bins = new Uint32Array(1201);
@@ -347,14 +558,14 @@ function grStats(gr, from = 0) {
   for (let b = 0; b <= 1200; b++) { cnt += bins[b]; if (cnt >= target) { p99 = b / 20; break; } }
   return { peak: p99, avg: sum / Math.max(n, 1), max };
 }
-// Find the threshold that gives the target peak gain reduction
-function findThreshold(sc, sr, p, target, from) {
-  const buf = new Float32Array(sc.length);
-  let lo = -100, hi = 0;
+// Find the threshold (Input / Peak Reduction setting) that gives the target peak gain reduction
+function findThreshold(seg, p, target) {
+  const M = COMP_MODELS[p.model], buf = new Float32Array(seg.chs[0].length);
+  let lo = -100, hi = 24; // above 0 dBFS too: soft knees start working below the threshold
   for (let it = 0; it < 24; it++) {
     const mid = (lo + hi) / 2;
-    grCurve(sc, sr, { ...p, threshold: mid }, buf);
-    if (grStats(buf, from).peak > target) lo = mid; else hi = mid;
+    M.gr(seg, { ...p, threshold: mid }, buf);
+    if (grStats(buf, seg.pre).peak > target) lo = mid; else hi = mid;
   }
   return (lo + hi) / 2;
 }
@@ -368,14 +579,29 @@ function downsampleGR(gr, from, sr) {
   for (let b = 0; b < n; b++) { let m = 0; const e = Math.min(gr.length, from + (b + 1) * block); for (let i = from + b * block; i < e; i++) if (gr[i] > m) m = gr[i]; out[b] = m; }
   return out;
 }
-// Render one compressed version of a segment. p.targetGR sets the threshold automatically.
+// Render one compressed version of a segment through a unit model. p.targetGR sets the threshold automatically.
 function renderComp(seg, p) {
+  const M = COMP_MODELS[p.model];
   let T = p.threshold;
-  if (p.targetGR != null) T = findThreshold(seg.sc, seg.sr, p, p.targetGR, seg.pre);
+  if (p.targetGR != null) T = findThreshold(seg, p, p.targetGR);
   const full = { ...p, threshold: T };
-  const gr = grCurve(seg.sc, seg.sr, full);
+  const gr = M.gr(seg, full);
   const st = grStats(gr, seg.pre);
-  return { chs: applyGR(seg.chs, gr, seg.pre), gr: downsampleGR(gr, seg.pre, seg.sr), params: full, peakGR: st.peak, avgGR: st.avg };
+  const chs = applyGR(seg.chs, gr, seg.pre);
+  M.color(chs, gr, seg.pre, seg.sr, full);
+  full.label = M.label(full);
+  return { chs, gr: downsampleGR(gr, seg.pre, seg.sr), params: full, peakGR: st.peak, avgGR: st.avg };
+}
+// Short-term level per 50 ms, for the meters: left, right and both (dB)
+function levelEnvelopes(chs, sr) {
+  const B = Math.round(sr / 20), n = Math.ceil(chs[0].length / B), envL = new Float32Array(n), envR = new Float32Array(n), env = new Float32Array(n);
+  const [L, R] = [chs[0], chs[1] || chs[0]];
+  for (let b = 0; b < n; b++) {
+    let sl = 0, sr2 = 0; const e = Math.min(L.length, (b + 1) * B), c = Math.max(1, e - b * B);
+    for (let i = b * B; i < e; i++) { sl += L[i] * L[i]; sr2 += R[i] * R[i]; }
+    envL[b] = 10 * Math.log10(sl / c + 1e-12); envR[b] = 10 * Math.log10(sr2 / c + 1e-12); env[b] = 10 * Math.log10((sl + sr2) / (2 * c) + 1e-12);
+  }
+  return { envL, envR, env };
 }
 function renderDry(seg) {
   return { chs: seg.chs.map(ch => ch.slice(seg.pre)), gr: null, params: null, peakGR: 0, avgGR: 0 };
@@ -386,7 +612,7 @@ function finalize(versions, sr) {
   const list = Object.values(versions);
   for (const v of list) {
     v.lufsIn = lufs(v.chs, sr);
-    const g = dbToLin(TARGET_LUFS - v.lufsIn);
+    const g = dbToLin(TARGET_LUFS - v.lufsIn + (v.offsetDb || 0)); // offsetDb: a deliberate level change (the level drills)
     for (const ch of v.chs) for (let i = 0; i < ch.length; i++) ch[i] *= g;
   }
   let pk = 0; for (const v of list) pk = Math.max(pk, peakOf(v.chs));
@@ -396,8 +622,111 @@ function finalize(versions, sr) {
     v.lufsOut = lufs(v.chs, sr);
     const f = Math.round(sr * 0.004);
     for (const ch of v.chs) { const n = ch.length; for (let i = 0; i < f; i++) { const w = i / f; ch[i] *= w; ch[n - 1 - i] *= w; } }
+    Object.assign(v, levelEnvelopes(v.chs, sr));
   }
   return versions;
+}
+
+/* ---------------------------------------------------------------------
+   Levels, EQ, reverb, stereo and saturation processing for the other drills.
+   Everything works on a segment ({ chs, pre, sr }) and returns a version
+   ({ chs, params: { label }, stat, viz }) with the pre-roll cut off.
+   --------------------------------------------------------------------- */
+const cutPre = (seg, chs) => chs.map(ch => ch.slice(seg.pre));
+const version = (chs, label, stat, viz) => ({ chs, gr: null, params: { label }, stat: stat || '', viz: viz || {}, peakGR: 0, avgGR: 0 });
+// RBJ cookbook peaking EQ and 12 dB/oct high-pass, as coefficient sets biquadRun can use
+function peakCoeffs(f, gainDb, q, sr) {
+  const A = Math.pow(10, gainDb / 40), w = 2 * Math.PI * f / sr, cs = Math.cos(w), al = Math.sin(w) / (2 * q), a0 = 1 + al / A;
+  return { b0: (1 + al * A) / a0, b1: -2 * cs / a0, b2: (1 - al * A) / a0, a1: -2 * cs / a0, a2: (1 - al / A) / a0 };
+}
+// A filter description: { type: 'peak', f, gain, q } or { type: 'hp', f, order } (order 2 = 24 dB/oct)
+function filterStages(flt, sr) {
+  if (flt.type === 'peak') return [peakCoeffs(flt.f, flt.gain, flt.q, sr)];
+  return Array.from({ length: flt.order || 1 }, () => biquadCoeffs('hp', flt.f, Math.SQRT1_2, sr));
+}
+function applyFilters(seg, filters) {
+  const st = filters.flatMap(f => filterStages(f, seg.sr));
+  return cutPre(seg, seg.chs.map(ch => { const o = ch.slice(); for (const c of st) biquadRun(o, c); return o; }));
+}
+// Magnitude response in dB of a filter list at frequency f
+function filterResponseDb(filters, f, sr) {
+  const w = 2 * Math.PI * f / sr, c1 = Math.cos(w), s1 = Math.sin(w), c2 = Math.cos(2 * w), s2 = Math.sin(2 * w);
+  let db = 0;
+  for (const c of filters.flatMap(x => filterStages(x, sr))) {
+    const nr = c.b0 + c.b1 * c1 + c.b2 * c2, ni = -(c.b1 * s1 + c.b2 * s2);
+    const dr = 1 + c.a1 * c1 + c.a2 * c2, di = -(c.a1 * s1 + c.a2 * s2);
+    db += 10 * Math.log10((nr * nr + ni * ni) / (dr * dr + di * di) + 1e-30);
+  }
+  return db;
+}
+// Plain gain, and left/right balance (+db leans left)
+function gained(seg, db) { const g = dbToLin(db); return cutPre(seg, seg.chs).map(ch => { for (let i = 0; i < ch.length; i++) ch[i] *= g; return ch; }); }
+function balanced(seg, db) {
+  const [L, R] = cutPre(seg, seg.chs), gl = dbToLin(db / 2), gr = dbToLin(-db / 2);
+  for (let i = 0; i < L.length; i++) { L[i] *= gl; R[i] *= gr; }
+  return [L, R];
+}
+// Equal-power pan law: -1 hard left, 0 centre (unity on both sides), +1 hard right
+function panGains(p) { const a = (clamp(p, -1, 1) + 1) * Math.PI / 4; return [Math.cos(a) * Math.SQRT2, Math.sin(a) * Math.SQRT2]; }
+// Sum a multitrack segment. opts.gain and opts.pan override per stem (by index); mono stems are panned, stereo stems balanced.
+function mixStems(stems, opts = {}) {
+  const n = stems[0].chs[0].length, L = new Float32Array(n), R = new Float32Array(n);
+  stems.forEach((s, i) => {
+    const g = dbToLin((opts.gain && opts.gain[i]) || 0), p = opts.pan && opts.pan[i] != null ? opts.pan[i] : s.pan || 0, [gl, gr] = panGains(p);
+    const [a, b] = s.chs;
+    if (s.mono) for (let j = 0; j < n; j++) { const m = (a[j] + b[j]) * 0.5 * g; L[j] += m * gl; R[j] += m * gr; }
+    else for (let j = 0; j < n; j++) { L[j] += a[j] * g * gl; R[j] += b[j] * g * gr; }
+  });
+  return [L, R];
+}
+function rmsDb(chs, from = 0) { let s = 0, n = 0; for (const ch of chs) for (let i = from; i < ch.length; i++) { s += ch[i] * ch[i]; n++; } return 10 * Math.log10(s / Math.max(n, 1) + 1e-20); }
+// Side-to-mid energy in dB: about -inf for mono, 0 for wide, unrelated channels
+function sideToMidDb(chs, from = 0) {
+  const [L, R] = chs; let m = 0, s = 0;
+  for (let i = from; i < L.length; i++) { const a = L[i] + R[i], b = L[i] - R[i]; m += a * a; s += b * b; }
+  return 10 * Math.log10((s + 1e-20) / (m + 1e-20));
+}
+// Mid/side width: side scaled by sideDb
+function widened(seg, sideDb) {
+  const [L, R] = cutPre(seg, seg.chs), k = dbToLin(sideDb);
+  for (let i = 0; i < L.length; i++) { const m = (L[i] + R[i]) / 2, s = (L[i] - R[i]) / 2 * k; L[i] = m + s; R[i] = m - s; }
+  return [L, R];
+}
+// Tape/tube-style saturation: asymmetric tanh driven by driveDb, then a DC blocker. Level is matched later.
+const satCurve = (x, driveDb) => { const k = 0.25 * dbToLin(driveDb); /* 0 dB drive is nearly clean */ return Math.tanh(k * (x + 0.08 * x * x)) / Math.tanh(k); };
+function saturated(seg, driveDb) {
+  const R = Math.exp(-2 * Math.PI * 5 / seg.sr), norm = 0.9 / (peakOf(seg.chs) || 1);
+  return cutPre(seg, seg.chs.map(ch => {
+    const o = new Float32Array(ch.length); let xp = 0, yp = 0;
+    for (let i = 0; i < ch.length; i++) { const v = satCurve(ch[i] * norm, driveDb); const y = v - xp + R * yp; xp = v; yp = y; o[i] = y; }
+    return o;
+  }));
+}
+// Synthetic room: a few early reflections, then decorrelated noise decaying at rt60 and darkening as it goes.
+// Scaled to unit energy per channel, so the wet signal sits at about the dry signal's loudness.
+function makeIR(rt60, sr, seed = 7, preDelay = 0.015) {
+  const rng = mulberry32(seed), n = Math.round(Math.min(rt60 * 1.4 + 0.15, 8) * sr), pd = Math.round(preDelay * sr);
+  const out = [new Float32Array(n), new Float32Array(n)];
+  for (let c = 0; c < 2; c++) {
+    const o = out[c]; let y = 0;
+    for (let i = pd; i < n; i++) {
+      const t = (i - pd) / sr, x = rng() * 2 - 1;
+      const a = 0.85 * Math.exp(-t / (rt60 * 0.6)) + 0.08; y += a * (x - y);
+      o[i] = y * Math.exp(-6.907755 * t / rt60) * Math.min(1, t / 0.004);
+    }
+    for (let k = 0; k < 7; k++) { const d = pd + Math.round((0.003 + rng() * 0.035) * sr); if (d < n) o[d] += (rng() < 0.5 ? -1 : 1) * (0.5 - k * 0.05); }
+    let e = 0; for (let i = 0; i < n; i++) e += o[i] * o[i];
+    const g = 1 / Math.sqrt(e || 1); for (let i = 0; i < n; i++) o[i] *= g;
+  }
+  return out;
+}
+// Energy envelope of an impulse response in dB per 10 ms (for the decay picture)
+function irEnvelope(ir, sr) {
+  const B = Math.round(sr * 0.01), n = Math.floor(ir[0].length / B), env = new Float32Array(n);
+  let mx = -200;
+  for (let b = 0; b < n; b++) { let s = 0; for (const ch of ir) for (let i = b * B; i < (b + 1) * B; i++) s += ch[i] * ch[i]; env[b] = 10 * Math.log10(s + 1e-20); if (env[b] > mx) mx = env[b]; }
+  for (let b = 0; b < n; b++) env[b] -= mx;
+  return env;
 }
 
 /* =====================================================================
@@ -489,12 +818,17 @@ function genBuiltins(sr) {
   const mix = mk();
   for (let c = 0; c < 2; c++) for (let i = 0; i < len; i++) mix[c][i] = drums[c][i] + bass[c][i] * 0.75 + keys[c][i] * 0.45 + lead[c][i] * 0.55;
   const norm = (chs) => { const g = 0.9 / peakOf(chs); for (const ch of chs) for (let i = 0; i < ch.length; i++) ch[i] *= g; return chs; };
-  return [
+  // The mix's stems, at their mix levels, for the balance, pan and width drills (copied before the stems are normalized)
+  const mg = 0.9 / peakOf(mix), stem = (name, chs, k, pan) => ({ name, label: 'the ' + name.toLowerCase(), chs: chs.map(ch => ch.map(x => x * k * mg)), pan, mono: false });
+  const stems = [stem('Drums', drums, 1, 0), stem('Bass', bass, 0.75, 0), stem('Keys', keys, 0.45, 0), stem('Lead', lead, 0.55, 0)];
+  const list = [
     { id: 'b-drums', name: 'Built-in: drum loop', type: 'drums', builtin: true, chs: norm(drums) },
     { id: 'b-bass', name: 'Built-in: bass line', type: 'bass', builtin: true, chs: norm(bass) },
     { id: 'b-lead', name: 'Built-in: lead (vocal-like)', type: 'vocal', builtin: true, chs: norm(lead) },
     { id: 'b-mix', name: 'Built-in: full mix', type: 'mix', builtin: true, chs: norm(mix) },
   ];
+  list.stems = stems;
+  return list;
 }
 function genPinkNoise(sr, seconds) {
   const rng = mulberry32(99), n = Math.round(sr * seconds), o = new Float32Array(n);
@@ -515,7 +849,7 @@ const STORE_KEY = 'earTrainer.v1';
 function defaultStore() {
   return {
     version: 1,
-    settings: { profile: 'headphones', loopSeconds: 5, autoPlay: true, unlockAll: false, builtinEnabled: {}, sourceId: 'auto', currentSkill: 'c1' },
+    settings: { profile: 'headphones', loopSeconds: 5, autoPlay: true, unlockAll: false, builtinEnabled: {}, sourceId: 'auto', currentSkill: 'l1', compUnit: 'both' },
     calibrated: {},
     profiles: { headphones: { skills: {} }, monitors: { skills: {} } },
     daily: {}, lastActive: 0,
@@ -526,6 +860,15 @@ try { store = JSON.parse(localStorage.getItem(STORE_KEY)) || defaultStore(); } c
 store = Object.assign(defaultStore(), store);
 store.settings = Object.assign(defaultStore().settings, store.settings);
 function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) { console.warn('save failed', e); } }
+// Hardware models (v2): steps 3 and 5 now measure FET 76-style attack and ratio buttons, so older thresholds
+// there measured something else. They're kept under "legacy" and still count for unlocking the next step.
+if ((store.compModels || 0) < 2) {
+  for (const pr of Object.values(store.profiles || {})) for (const id of ['c3', 'c5']) {
+    const st = pr.skills && pr.skills[id];
+    if (st && (st.runs.length || st.run)) { st.legacy = [...(st.legacy || []), ...st.runs]; st.runs = []; st.run = null; }
+  }
+  store.compModels = 2; save();
+}
 function prof() { return store.profiles[store.settings.profile] ||= { skills: {} }; }
 function skState(id) { return prof().skills[id] ||= { run: null, runs: [], total: 0, correct: 0 }; }
 
@@ -559,7 +902,14 @@ const ctx = new (window.AudioContext || window.webkitAudioContext)();
 const SR = ctx.sampleRate;
 const Player = {
   master: null, nodes: [], buffers: {}, current: 'A', playing: false, t0: 0, dur: 0, onChange: null,
-  init() { this.master = ctx.createGain(); this.master.connect(ctx.destination); },
+  init() {
+    this.master = ctx.createGain(); this.master.connect(ctx.destination);
+    // Analysers for the visualizer: left, right (vectorscope, meters) and mono (spectrum)
+    const sp = ctx.createChannelSplitter(2); this.master.connect(sp);
+    this.anL = ctx.createAnalyser(); this.anR = ctx.createAnalyser(); this.anL.fftSize = this.anR.fftSize = 1024;
+    sp.connect(this.anL, 0); sp.connect(this.anR, 1);
+    this.anM = ctx.createAnalyser(); this.anM.fftSize = 8192; this.anM.smoothingTimeConstant = 0.82; this.master.connect(this.anM);
+  },
   load(versions) {
     const was = this.playing;
     this.stop(true);
@@ -799,11 +1149,11 @@ function chooseStartWin(env, segW, rng) {
   for (let k = 0; k + segW <= nw; k++) { const c = pref[k + segW] - pref[k]; if (c >= segW * 0.75) good.push(k); if (c > best) { best = c; bestK = k; } }
   return good.length ? good[Math.floor(rng() * good.length)] : bestK;
 }
-async function pickSegment(skill, rng = Math.random) {
+async function pickSegment(skill, rng = Math.random, forceId = null) {
   const enabled = allSources().filter(isEnabled);
   let pool;
-  const fixed = store.settings.sourceId;
-  if (fixed !== 'auto') pool = enabled.filter(s => s.id === fixed);
+  const fixed = forceId || store.settings.sourceId;
+  if (fixed !== 'auto') pool = (forceId ? allSources() : enabled).filter(s => s.id === fixed);
   if (!pool || !pool.length) {
     pool = enabled;
     if (skill.prefer) { const p = enabled.filter(s => skill.prefer.includes(s.type)); if (p.length) pool = p; }
@@ -830,6 +1180,62 @@ async function pickSegment(skill, rng = Math.random) {
   for (const ch of chs) for (let i = 0; i < ch.length; i++) ch[i] *= g;
   return { chs, pre, sr: SR, sc: sidechain(chs), src, start };
 }
+
+// Multitrack clips for the balance, pan and width drills: the stems of one session (or the built-in loop's),
+// all cut at the same place. Each stem keeps its own channels so it can be turned up, down or panned on its own.
+const stemName = n => n.replace(/\.[a-z0-9]+$/i, '').replace(/^[\d\s._-]+/, '').replace(/[_]+/g, ' ').trim() || n;
+function stemSessions() {
+  const by = new Map();
+  for (const m of userMeta) if (!m.members && m.session && m.type !== 'mix' && isEnabled(m)) { if (!by.has(m.session)) by.set(m.session, []); by.get(m.session).push(m); }
+  return [...by.entries()].filter(([, l]) => l.length >= 3).map(([session, list]) => ({ session, list }));
+}
+async function pickStems(rng = Math.random, opts = {}) {
+  const sessions = stemSessions(), fixed = store.settings.sourceId;
+  let sess = null;
+  if (fixed !== 'auto') { const m = userMeta.find(x => x.id === fixed); if (m && m.session) sess = sessions.find(x => x.session === m.session) || null; }
+  else if (sessions.length && rng() < 0.8) sess = sessions[Math.floor(rng() * sessions.length)];
+  let stems, pre, start = 0, src;
+  if (!sess) {
+    const bs = builtins.stems, n = bs[0].chs[0].length;
+    pre = Math.min(SR, n - 1);
+    stems = bs.map(s => ({ ...s, chs: s.chs.map(ch => { const o = new Float32Array(pre + n); o.set(ch.subarray(n - pre), 0); o.set(ch, pre); return o; }) }));
+    src = { name: 'Built-in: full mix (4 stems)', builtin: true };
+  } else {
+    for (const m of sess.list) await ensureAnalysed(m);
+    const bus = { members: sess.list.map(m => m.id) }, dur = srcDuration(bus), len = Math.min(store.settings.loopSeconds, dur);
+    const k = chooseStartWin(srcEnv(bus), Math.ceil(len / ENV_WIN), rng);
+    start = Math.max(0, Math.min(k * ENV_WIN, dur - len));
+    // Only the stems that are playing in this window, loudest first, at most 24
+    const w0 = Math.floor(start / ENV_WIN), w1 = Math.ceil((start + len) / ENV_WIN);
+    const level = m => { let p = 0; for (let i = w0; i < Math.min(w1, m.env.length); i++) p += Math.pow(10, m.env[i] / 10); return 10 * Math.log10(p + 1e-12); };
+    const ranked = sess.list.map(m => ({ m, lv: level(m) })).sort((a, b) => b.lv - a.lv);
+    const use = ranked.filter(x => x.lv > ranked[0].lv - 40).slice(0, 24);
+    const preSec = Math.min(1, start);
+    stems = [];
+    for (const { m } of use) {
+      $('status').textContent = `Reading stems… ${stems.length + 1} of ${use.length}`;
+      const chs = await readSeconds(m, start - preSec, preSec + len);
+      stems.push({ name: stemName(m.name), type: m.type, chs: [chs[0], chs[1] || chs[0].slice()] });
+    }
+    $('status').textContent = '';
+    const n = Math.min(...stems.map(s => s.chs[0].length));
+    for (const s of stems) s.chs = s.chs.map(ch => ch.length === n ? ch : ch.slice(0, n));
+    pre = Math.min(Math.round(preSec * SR), n - 1);
+    src = { name: sess.session + ` (${stems.length} stems)`, builtin: false };
+  }
+  for (const s of stems) { s.mono = s.mono ?? sideToMidDb(s.chs) < -25; s.rms = rmsDb(s.chs, pre); }
+  // Spread mono stems across the stage, the way a mix would, for the drills that need a stereo picture
+  if (opts.spread) {
+    const r = mulberry32(Math.floor(rng() * 1e9)), centre = /kick|snare|bass|vox|vocal|lead|808/i;
+    for (const s of stems) if (s.mono) s.pan = centre.test(s.name) ? 0 : (r() < 0.5 ? -1 : 1) * (0.25 + 0.5 * r());
+  }
+  const mix = mixStems(stems), g = 0.9 / Math.max(peakOf(mix), 1e-6);
+  for (const s of stems) for (const ch of s.chs) for (let i = 0; i < ch.length; i++) ch[i] *= g;
+  const chs = mixStems(stems);
+  return { chs, pre, sr: SR, sc: sidechain(chs), src, start, stems };
+}
+// Stems loud enough to be worth moving: within `range` dB of the loudest
+function activeStems(seg, range = 15) { const top = Math.max(...seg.stems.map(s => s.rms)); return seg.stems.map((s, i) => i).filter(i => seg.stems[i].rms > top - range); }
 
 /* ---------- ZIP reading (Cambridge-MT sessions come as ZIPs) ---------- */
 async function zipEntries(file) {
@@ -964,96 +1370,377 @@ const slug = (s) => (s || 'files').normalize('NFKD').replace(/[^\w.-]+/g, '-').r
    ===================================================================== */
 const rnd = (a, b) => a + Math.random() * (b - a);
 function assign(right, wrong) { return Math.random() < 0.5 ? { A: right, B: wrong, correct: 'A' } : { A: wrong, B: right, correct: 'B' }; }
-const fmtP = (p) => p ? `Threshold ${p.threshold.toFixed(1)} dB · Ratio ${fmtNum(p.ratio)}:1 · Attack ${fmtNum(p.attack)} ms · Release ${fmtNum(p.release)} ms` : 'No compression';
+const fmtP = (p) => p ? p.label : 'Unprocessed';
 
-const SKILLS = [
+// The units the drills use. "Typical" settings are the ones you'd reach for first on a vocal or a drum bus.
+const FET_TYPICAL = () => ({ model: 'fet', ratio: 4, attackUs: fetAttackUs(3), releaseMs: fetReleaseMs(5) });
+const OPTO_TYPICAL = () => ({ model: 'opto', mode: 'compress' });
+const UNIT_CHOICES = [['both', 'FET + opto, mixed'], ['fet', 'FET 76-style'], ['opto', 'Opto 2A-style']];
+function pickUnit() {
+  const u = store.settings.compUnit;
+  return u === 'fet' ? FET_TYPICAL() : u === 'opto' ? OPTO_TYPICAL() : Math.random() < 0.5 ? FET_TYPICAL() : OPTO_TYPICAL();
+}
+const unitNote = 'Steps 1 and 2 use the unit picked above the question: a FET 76-style (4:1, attack 3, release 5) or an Opto 2A-style in Compress mode.';
+// Ratio-button pairs, hardest (1) to easiest (7)
+const RATIO_PAIRS = [[12, 20], [8, 12], [8, 20], [4, 8], [4, 12], [4, 20], [4, 'all']];
+const ratioPair = v => RATIO_PAIRS[clamp(Math.round(v), 1, RATIO_PAIRS.length) - 1];
+const ratioPairName = v => { const [lo, hi] = ratioPair(v); return `${fetRatioName(lo)} vs ${fetRatioName(hi)}`; };
+
+const COMP_SKILLS = [
   {
-    id: 'c1', name: 'Compressed or not', unit: 'dB', scale: 'lin', start: 12, min: 0.25, max: 20, steps: [4, 2, 1, 0.5], prefer: null,
-    desc: 'One version is compressed (4:1, 5 ms attack, 120 ms release), the other is not. The amount of gain reduction shrinks as you get it right.',
+    id: 'c1', name: 'Compressed or not', unit: 'dB', scale: 'lin', start: 12, min: 0.25, max: 20, steps: [4, 2, 1, 0.5], prefer: null, units: true,
+    desc: 'Both versions run through the same unit, so its tone is the same on both, but only one is compressing. The gain reduction shrinks as you get it right. ' + unitNote,
     question: 'Which version is compressed?',
     level: v => `${fmtNum(v)} dB gain reduction`,
     score: v => `You can hear about ${fmtNum(v)} dB of gain reduction`,
     dryAllowed: false,
     build(level, seg) {
-      const comp = renderComp(seg, { ratio: 4, attack: 5, release: 120, knee: 6, targetGR: level });
-      const dry = renderDry(seg);
-      const a = assign(comp, dry);
-      a.names = { [a.correct]: 'Compressed', [a.correct === 'A' ? 'B' : 'A']: 'Uncompressed' };
-      a.explain = 'Compression turns the loud moments down. After loudness matching, the compressed version has smaller jumps between loud and quiet: transients sound a little blunter, and quiet details (tails, room, breaths) sit a bit higher.';
+      const u = pickUnit();
+      const comp = renderComp(seg, { ...u, targetGR: level });
+      // The other version still runs through the unit (same color), with the Input / Peak Reduction turned all the way down
+      const idle = renderComp(seg, { ...u, threshold: 80 });
+      const a = assign(comp, idle);
+      a.names = { [a.correct]: 'Compressed', [a.correct === 'A' ? 'B' : 'A']: 'Not compressed' };
+      a.explain = comp.params.model === 'fet'
+        ? 'The FET 76-style grabs the front of each loud moment within a fraction of a millisecond and lets go quickly, so after loudness matching the hits are a little blunter, the space between them comes up, and the sound gets denser, with a bit of grit on low notes.'
+        : 'The Opto 2A-style is slow to grab (about 10 ms) and slow to let go, so transients mostly get through and it gently levels the phrase instead. Listen for the louder words or hits sitting closer to the quiet ones, and the level easing back up slowly after a loud passage.';
       return a;
     },
   },
   {
-    id: 'c2', name: 'How much', unit: 'dB', scale: 'lin', start: 8, min: 0.25, max: 14, steps: [3, 1.5, 0.75, 0.4], prefer: null,
-    desc: 'Both versions are compressed with the same settings except the threshold. Pick the one working harder.',
+    id: 'c2', name: 'How much', unit: 'dB', scale: 'lin', start: 8, min: 0.25, max: 14, steps: [3, 1.5, 0.75, 0.4], prefer: null, units: true,
+    desc: 'Both versions go through the same unit with the same settings, except the Input (FET) or Peak Reduction (opto) knob. Pick the one working harder. ' + unitNote,
     question: 'Which version has MORE gain reduction?',
     level: v => `${fmtNum(v)} dB difference`,
     score: v => `You can hear a ${fmtNum(v)} dB difference in gain reduction`,
     dryAllowed: true,
     build(level, seg) {
-      const base = rnd(1.5, 5);
-      const p = { ratio: 4, attack: 5, release: 120, knee: 6 };
-      const more = renderComp(seg, { ...p, targetGR: base + level });
-      const less = renderComp(seg, { ...p, targetGR: base });
+      const base = rnd(1.5, 5), u = pickUnit();
+      const more = renderComp(seg, { ...u, targetGR: base + level });
+      const less = renderComp(seg, { ...u, targetGR: base });
       const a = assign(more, less);
       a.names = { [a.correct]: 'More gain reduction', [a.correct === 'A' ? 'B' : 'A']: 'Less gain reduction' };
-      a.explain = 'More gain reduction means the loud parts are held down further, so the clip feels denser and flatter. Use Dry as the anchor: the version that sounds furthest from Dry is the one working harder.';
+      a.explain = 'More gain reduction means the loud parts are held down further, so the clip feels denser and flatter, and the unit\'s color gets stronger. Use Dry as the anchor: the version that sounds furthest from Dry is the one working harder.';
       return a;
     },
   },
   {
-    id: 'c3', name: 'Attack', unit: 'ms', scale: 'log', start: 40, min: 0.3, max: 150, steps: [2, 1.5, 1.25, 1.12], prefer: ['drums', 'mix'],
-    desc: 'Same threshold and ratio, different attack time. Drums show it best: a slow attack lets the front of each hit through.',
+    id: 'c3', name: 'Attack (FET 76-style)', unit: '×', scale: 'log', start: 12, min: 1.05, max: 40, steps: [1.6, 1.3, 1.15, 1.07], prefer: ['drums', 'mix'],
+    desc: 'A FET 76-style at 4:1 with the same Input and Release. Only the Attack knob moves (800 µs fully left, 20 µs fully right). Drums show it best: the slower setting lets the click of each hit through.',
     question: 'Which version has the SLOWER attack?',
-    level: v => `${fmtNum(v)} ms attack difference`,
-    score: v => `You can hear a ${fmtNum(v)} ms change in attack`,
+    level: v => `attack ×${fmtNum(v)} apart`,
+    score: v => `You can hear a ×${fmtNum(v)} change in attack time (for example 800 µs vs ${Math.round(800 / v)} µs)`,
     dryAllowed: true,
     build(level, seg) {
-      const fast = rnd(0.5, 2), p = { ratio: 4, release: 100, knee: 6 };
-      const fastV = renderComp(seg, { ...p, attack: fast, targetGR: rnd(8, 12) });
-      const slowV = renderComp(seg, { ...p, attack: fast + level, threshold: fastV.params.threshold });
+      const lv = Math.min(level, 40);
+      const slowUs = Math.exp(rnd(Math.log(20 * lv), Math.log(800))), fastUs = slowUs / lv;
+      const p = { model: 'fet', ratio: 4, releaseMs: fetReleaseMs(rnd(4, 6)) };
+      const fastV = renderComp(seg, { ...p, attackUs: fastUs, targetGR: rnd(8, 12) });
+      const slowV = renderComp(seg, { ...p, attackUs: slowUs, threshold: fastV.params.threshold });
       const a = assign(slowV, fastV);
       a.names = { [a.correct]: 'Slower attack', [a.correct === 'A' ? 'B' : 'A']: 'Faster attack' };
-      a.explain = 'A slow attack lets the first few milliseconds of each hit pass before the compressor clamps down, so you hear more snap, click and punch. A fast attack catches the transient and rounds it off, which sounds smaller and smoother.';
+      a.explain = 'Even the 76\'s slowest attack is under a millisecond, so this is about the very front of each hit. The slower setting lets a sliver of the transient through before it clamps: more click and snap on kick and snare. The faster setting shaves it off, which sounds rounder and further back.';
       return a;
     },
   },
   {
-    id: 'c4', name: 'Release', unit: 'ms', scale: 'log', start: 600, min: 5, max: 2000, steps: [2, 1.5, 1.25, 1.12], prefer: ['bass', 'vocal', 'mix'],
-    desc: 'Same threshold and ratio, different release time. Listen to what happens between notes and hits.',
+    id: 'c4', name: 'Release (FET 76-style)', unit: 'ms', scale: 'log', start: 500, min: 5, max: 1050, steps: [2, 1.5, 1.25, 1.12], prefer: ['bass', 'vocal', 'mix'],
+    desc: 'A FET 76-style at 4:1 with the same Input and Attack. Only the Release knob moves (1.1 s fully left, 50 ms fully right). Listen to what happens between notes and hits.',
     question: 'Which version has the FASTER release?',
     level: v => `${fmtNum(v)} ms release difference`,
     score: v => `You can hear a ${fmtNum(v)} ms change in release`,
     dryAllowed: true,
     build(level, seg) {
-      const fast = rnd(30, 70), p = { ratio: 4, attack: 2, knee: 6 };
-      const fastV = renderComp(seg, { ...p, release: fast, targetGR: rnd(8, 12) });
-      const slowV = renderComp(seg, { ...p, release: fast + level, threshold: fastV.params.threshold });
+      const fast = rnd(50, 80), slow = Math.min(1100, fast + level);
+      const p = { model: 'fet', ratio: 4, attackUs: fetAttackUs(rnd(4, 6)) };
+      const fastV = renderComp(seg, { ...p, releaseMs: fast, targetGR: rnd(8, 12) });
+      const slowV = renderComp(seg, { ...p, releaseMs: slow, threshold: fastV.params.threshold });
       const a = assign(fastV, slowV);
       a.names = { [a.correct]: 'Faster release', [a.correct === 'A' ? 'B' : 'A']: 'Slower release' };
-      a.explain = 'A fast release lets the level spring back up between hits, so tails, room sound and noise swell up after each loud moment: that is pumping or breathing. A slow release stays turned down longer, which sounds steadier but flatter.';
+      a.explain = 'A fast release lets the level spring back up between hits, so tails, room sound and noise swell after each loud moment (pumping or breathing), and on bass a very fast release starts to ride the waveform and adds grit. A slow release stays turned down longer, which sounds steadier but flatter. Like the hardware, the release also slows down by itself after long stretches of heavy compression.';
       return a;
     },
   },
   {
-    id: 'c5', name: 'Ratio and limiting', unit: '×', scale: 'log', start: 10, min: 1.08, max: 30, steps: [1.6, 1.3, 1.15, 1.07], prefer: null,
-    desc: 'Both versions have the same peak gain reduction. One uses a gentler ratio, the other a harder one, up to limiting.',
-    question: 'Which version has the HIGHER ratio (closer to a limiter)?',
-    level: v => `ratio ×${fmtNum(v)}`,
-    score: v => `You can hear a ratio change of ×${fmtNum(v)} (for example 2:1 vs ${fmtNum(2 * v)}:1)`,
+    id: 'c5', name: 'Ratio buttons (FET 76-style)', unit: 'of 7', scale: 'lin', start: 6, min: 1, max: 7, steps: [1, 1, 1, 1], prefer: null,
+    desc: 'A FET 76-style with the same Attack and Release, set for the same peak gain reduction. Only the ratio button changes: 4:1, 8:1, 12:1, 20:1, or all buttons in. Level 7 is 4:1 vs all buttons, level 1 is 12:1 vs 20:1.',
+    question: 'Which version has the HIGHER ratio (closer to all buttons in)?',
+    level: v => ratioPairName(v),
+    score: v => `You can tell ${ratioPairName(v)} apart (level ${fmtNum(v)} of 7)`,
     dryAllowed: true,
     build(level, seg) {
-      const r0 = rnd(1.5, 2.5), gr = rnd(6, 9), p = { attack: 1, release: 80, knee: 3 };
-      const hi = renderComp(seg, { ...p, ratio: Math.min(r0 * level, 60), targetGR: gr });
-      const lo = renderComp(seg, { ...p, ratio: r0, targetGR: gr });
-      const a = assign(hi, lo);
-      a.names = { [a.correct]: 'Higher ratio', [a.correct === 'A' ? 'B' : 'A']: 'Lower ratio' };
-      a.explain = 'At the same peak gain reduction, a low ratio starts working on medium-loud material too and gently shapes the whole performance. A high ratio leaves everything below the threshold alone and slams only the peaks flat: busier, more "held" peaks with untouched quieter parts.';
+      const [lo, hi] = ratioPair(level), gr = rnd(7, 10);
+      const p = { model: 'fet', attackUs: fetAttackUs(3), releaseMs: fetReleaseMs(5) };
+      const hiV = renderComp(seg, { ...p, ratio: hi, targetGR: gr });
+      const loV = renderComp(seg, { ...p, ratio: lo, targetGR: gr });
+      const a = assign(hiV, loV);
+      a.names = { [a.correct]: 'Higher ratio: ' + fetRatioName(hi), [a.correct === 'A' ? 'B' : 'A']: 'Lower ratio: ' + fetRatioName(lo) };
+      a.explain = hi === 'all'
+        ? 'All buttons in drops the threshold, lets transients poke through before slamming them, and pushes the loudest peaks down even further than they went up. It sounds aggressive and distorted: the room and cymbals jump forward and everything feels smashed.'
+        : 'At the same peak gain reduction, 4:1 has a soft knee and starts working on medium-loud material too, so it shapes the whole performance gently. The higher buttons have harder knees: quieter parts are left alone and only the peaks get pinned, which sounds more held and controlled at the top.';
+      return a;
+    },
+  },
+  {
+    id: 'c6', name: 'FET or opto', unit: 'dB', scale: 'lin', start: 10, min: 1, max: 16, steps: [3, 1.5, 0.75, 0.4], prefer: null,
+    desc: 'Same peak gain reduction through two different units: a FET 76-style (4:1, attack 3, release 5) and an Opto 2A-style in Compress mode. The gain reduction shrinks as you get it right.',
+    question: 'Which version is the FET 76-style?',
+    level: v => `${fmtNum(v)} dB gain reduction on each`,
+    score: v => `You can tell a FET from an opto at ${fmtNum(v)} dB of gain reduction`,
+    dryAllowed: true,
+    build(level, seg) {
+      const fet = renderComp(seg, { ...FET_TYPICAL(), targetGR: level });
+      const opto = renderComp(seg, { ...OPTO_TYPICAL(), targetGR: level });
+      const a = assign(fet, opto);
+      a.names = { [a.correct]: 'FET 76-style', [a.correct === 'A' ? 'B' : 'A']: 'Opto 2A-style' };
+      a.explain = 'The FET reacts in well under a millisecond and recovers quickly: transients get shaved, the space between hits comes up, and it adds bite and grit. The opto takes about 10 ms to react and seconds to fully recover, so transients get through and it levels the overall phrase smoothly, with a softer, warmer sound. On the meter the FET line is spiky and the opto line is slow and rounded.';
       return a;
     },
   },
 ];
+COMP_SKILLS.forEach(s => { s.viz = 'comp'; s.see = 'The graph now shows each version\'s gain reduction over the clip, and the meter on the right follows the version you\'re playing.'; });
+
+/* ---------- Levels, EQ and space drills ---------- */
+const logRnd = (a, b) => Math.exp(rnd(Math.log(a), Math.log(b)));
+const fmtHz = f => f >= 1000 ? fmtNum(f / 1000) + ' kHz' : Math.round(f) + ' Hz';
+const sgn = v => (v >= 0 ? '+' : '−') + fmtNum(Math.abs(v));
+function named(a, right, wrong) { a.names = { [a.correct]: right, [a.correct === 'A' ? 'B' : 'A']: wrong }; return a; }
+// Reverb: convolve the whole segment (pre-roll included, so loops arrive with their tail) and cut the pre-roll
+async function convolve(seg, ir) {
+  const n = seg.chs[0].length, oc = new OfflineAudioContext(2, n, seg.sr);
+  const b = oc.createBuffer(2, n, seg.sr); b.copyToChannel(seg.chs[0], 0); b.copyToChannel(seg.chs[1], 1);
+  const irb = oc.createBuffer(2, ir[0].length, seg.sr); irb.copyToChannel(ir[0], 0); irb.copyToChannel(ir[1], 1);
+  const src = oc.createBufferSource(), conv = oc.createConvolver(); conv.normalize = false; conv.buffer = irb; src.buffer = b;
+  src.connect(conv).connect(oc.destination); src.start();
+  const r = await oc.startRendering();
+  return [r.getChannelData(0).slice(seg.pre), r.getChannelData(1).slice(seg.pre)];
+}
+function wetMix(seg, wet, pct) { const [L, R] = cutPre(seg, seg.chs), k = pct / 100; for (let i = 0; i < L.length; i++) { L[i] += wet[0][i] * k; R[i] += wet[1][i] * k; } return [L, R]; }
+
+const LEVEL_SKILLS = [
+  {
+    id: 'l1', name: 'Louder or quieter', unit: 'dB', scale: 'lin', start: 3, min: 0.1, max: 6, steps: [1, 0.5, 0.2, 0.1], prefer: null, viz: 'level',
+    desc: 'The same clip twice, one with the fader nudged up. This is the foundation for everything else: once you can hear a fraction of a dB, you also know why every other drill here is loudness-matched.',
+    question: 'Which version is LOUDER?',
+    level: v => `${fmtNum(v)} dB apart`,
+    score: v => `You can hear a ${fmtNum(v)} dB level change`,
+    see: 'The meters now show both versions as they play, and the gap between them.',
+    dryAllowed: false,
+    build(level, seg) {
+      const up = version(gained(seg, 0), `Fader +${fmtNum(level)} dB`, `${sgn(level)} dB`, { gainDb: level }); up.offsetDb = level;
+      const ref = version(gained(seg, 0), 'Fader at 0 dB', '0 dB', { gainDb: 0 });
+      const a = named(assign(up, ref), 'Louder', 'Quieter');
+      a.explain = level >= 1
+        ? 'Nothing changed but the fader. Listen for the whole clip feeling bigger and closer, not just "more volume".'
+        : 'Under about 1 dB, the louder version usually sounds fuller, brighter or closer rather than louder: the ear hears more lows and highs as the level goes up. That trap is why a louder plug-in setting always seems "better", and why the other drills match loudness.';
+      return a;
+    },
+  },
+  {
+    id: 'l2', name: 'Balance in the mix', unit: 'dB', scale: 'lin', start: 6, min: 0.25, max: 10, steps: [2, 1, 0.5, 0.25], prefer: null, viz: 'balance',
+    desc: 'One element of a multitrack is turned up in one version and down in the other, then both mixes are matched in overall loudness. Dry is the original balance, halfway between. Uses your Cambridge-MT sessions (3 or more stems), or the built-in loop\'s 4 stems.',
+    question: 'In which version is that element LOUDER in the mix?',
+    level: v => `${fmtNum(v)} dB apart`,
+    score: v => `You can hear a ${fmtNum(v)} dB change in one element's level`,
+    see: 'The faders show what moved. Everything else stayed where it was.',
+    dryAllowed: true,
+    getSeg: rng => pickStems(rng),
+    build(level, seg) {
+      const act = activeStems(seg), i = act[Math.floor(Math.random() * act.length)], st = seg.stems[i], h = level / 2;
+      const mk = g => version(cutPre(seg, mixStems(seg.stems, { gain: { [i]: g } })), `${st.name} ${sgn(g)} dB`, `${st.name} ${sgn(g)} dB`, { stem: i, gains: { [i]: g } });
+      const a = named(assign(mk(h), mk(-h)), `${st.name} louder`, `${st.name} quieter`);
+      a.question = `In which version is ${st.label || '“' + st.name + '”'} LOUDER in the mix?`;
+      a.explain = 'Focus on that one part and ask how far forward it sits against everything around it. Because the overall loudness is matched, turning one part up pushes the rest down a little too: the whole balance tilts, not just one fader.';
+      return a;
+    },
+  },
+  {
+    id: 'l3', name: 'Left–right balance', unit: 'dB', scale: 'lin', start: 4, min: 0.1, max: 8, steps: [1, 0.5, 0.2, 0.1], prefer: null, viz: 'lr',
+    desc: 'One version leans left and the other leans right by the same amount, like nudging a balance knob. Dry is dead centre. A good test of your headphones or speaker placement too.',
+    question: 'Which version leans LEFT?',
+    level: v => `${fmtNum(v)} dB left/right difference`,
+    score: v => `You can hear a ${fmtNum(v)} dB left–right imbalance`,
+    see: 'The gauge shows where each version leans, and the L and R meters follow the one you\'re playing.',
+    dryAllowed: true,
+    build(level, seg) {
+      const L = version(balanced(seg, level), `Balance ${fmtNum(level / 2)} dB left`, `L ${sgn(level / 2)} / R ${sgn(-level / 2)} dB`, { bal: level });
+      const R = version(balanced(seg, -level), `Balance ${fmtNum(level / 2)} dB right`, `L ${sgn(-level / 2)} / R ${sgn(level / 2)} dB`, { bal: -level });
+      const a = named(assign(L, R), 'Leans left', 'Leans right');
+      a.explain = 'The image slides toward the louder side. On headphones you feel it in one ear first; on monitors the phantom centre moves. Switch to Dry to find the true centre, then hear which way each version pulls.';
+      return a;
+    },
+  },
+];
+
+const EQ_SKILLS = [
+  {
+    id: 'e1', name: 'EQ\'d or flat', unit: 'dB', scale: 'lin', start: 12, min: 0.5, max: 15, steps: [3, 1.5, 0.75, 0.4], prefer: null, viz: 'eq',
+    desc: 'A bell boost somewhere between 100 Hz and 8 kHz (Q 1.4) on one version, nothing on the other. The boost shrinks as you get it right. Both are loudness-matched, so you can\'t go by level.',
+    question: 'Which version has the EQ boost?',
+    level: v => `+${fmtNum(v)} dB boost`,
+    score: v => `You can hear a ${fmtNum(v)} dB EQ boost`,
+    see: 'The curves show each version\'s EQ, over a live spectrum of what\'s playing.',
+    dryAllowed: false,
+    build(level, seg) {
+      const f = logRnd(100, 8000), flt = [{ type: 'peak', f, gain: level, q: 1.4 }];
+      const eqd = version(applyFilters(seg, flt), `Bell +${fmtNum(level)} dB at ${fmtHz(f)}, Q 1.4`, `${fmtHz(f)} ${sgn(level)} dB`, { filters: flt });
+      const flat = version(applyFilters(seg, []), 'Flat', '', { filters: [] });
+      const a = named(assign(eqd, flat), 'EQ\'d', 'Flat');
+      a.explain = f < 300 ? 'Low boosts add weight and warmth, then boom and mud as they grow.' : f < 2000 ? 'Mid boosts push the body or the honk of a sound forward: it gets nasal or boxy, or more present.' : 'High boosts add bite, presence and air, then harshness or sizzle.';
+      a.explain += ` This one was at ${fmtHz(f)}. Try to name the band before you look.`;
+      return a;
+    },
+  },
+  {
+    id: 'e2', name: 'Boost or cut', unit: 'dB', scale: 'lin', start: 9, min: 0.5, max: 12, steps: [3, 1.5, 0.75, 0.4], prefer: null, viz: 'eq',
+    desc: 'The same bell at the same frequency, boosted in one version and cut in the other. Dry is flat, halfway between. Cuts are harder to hear than boosts, which is exactly why this is worth training.',
+    question: 'Which version is BOOSTED (the other is cut)?',
+    level: v => `±${fmtNum(v)} dB`,
+    score: v => `You can tell a ${fmtNum(v)} dB boost from a cut`,
+    see: 'The curves show the boost and the cut, mirror images of each other.',
+    dryAllowed: true,
+    build(level, seg) {
+      const f = logRnd(100, 8000), mk = g => { const flt = [{ type: 'peak', f, gain: g, q: 1.4 }]; return version(applyFilters(seg, flt), `Bell ${sgn(g)} dB at ${fmtHz(f)}, Q 1.4`, `${fmtHz(f)} ${sgn(g)} dB`, { filters: flt }); };
+      const a = named(assign(mk(level), mk(-level)), 'Boost', 'Cut');
+      a.explain = `A boost adds something: a band sticks out and draws your ear. A cut takes it away: the sound gets hollower or thinner around ${fmtHz(f)}, and the bands either side seem to step forward. Compare each to Dry.`;
+      return a;
+    },
+  },
+  {
+    id: 'e3', name: 'Which frequency', unit: 'oct', scale: 'lin', start: 2, min: 0.08, max: 3, steps: [0.5, 0.25, 0.12, 0.06], prefer: null, viz: 'eq',
+    desc: 'Both versions get the same +10 dB bell (Q 2), at two different frequencies. Pick the higher one. The gap, in octaves, shrinks as you get it right.',
+    question: 'Which version\'s boost is HIGHER in frequency?',
+    level: v => `${fmtNum(v)} octave${v === 1 ? '' : 's'} apart`,
+    score: v => `You can tell boosts ${fmtNum(v)} octaves apart`,
+    see: 'The two bells, on a log frequency scale. An octave is a doubling of frequency.',
+    dryAllowed: true,
+    build(level, seg) {
+      const f1 = logRnd(120, 6000 / Math.pow(2, level)), f2 = f1 * Math.pow(2, level);
+      const mk = f => { const flt = [{ type: 'peak', f, gain: 10, q: 2 }]; return version(applyFilters(seg, flt), `Bell +10 dB at ${fmtHz(f)}, Q 2`, fmtHz(f), { filters: flt }); };
+      const a = named(assign(mk(f2), mk(f1)), `Higher (${fmtHz(f2)})`, `Lower (${fmtHz(f1)})`);
+      a.explain = 'Hum or sing the pitch that sticks out of each version, then compare. Low boosts sound like weight or boom, low mids like a box or cardboard, upper mids like a honk or a telephone, highs like bite and hiss.';
+      return a;
+    },
+  },
+  {
+    id: 'e4', name: 'High-pass filter', unit: '×', scale: 'log', start: 4, min: 1.05, max: 8, steps: [1.6, 1.3, 1.15, 1.07], prefer: ['bass', 'mix', 'drums'], viz: 'eq',
+    desc: 'A 24 dB/octave high-pass on both versions, at two cutoffs between 30 Hz and about 1 kHz. Pick the one with the higher cutoff, the thinner one. Bass, kick and full mixes show it best.',
+    question: 'Which version has the HIGHER high-pass cutoff (less low end)?',
+    level: v => `cutoffs ×${fmtNum(v)} apart`,
+    score: v => `You can hear a ×${fmtNum(v)} change in high-pass cutoff (for example 80 Hz vs ${Math.round(80 * v)} Hz)`,
+    see: 'Both filter curves over a live spectrum. Watch the low end of the spectrum as you switch.',
+    dryAllowed: true,
+    build(level, seg) {
+      const lo = logRnd(30, Math.min(160, 1100 / level)), hi = lo * level;
+      const mk = f => { const flt = [{ type: 'hp', f, order: 2 }]; return version(applyFilters(seg, flt), `High-pass ${fmtHz(f)}, 24 dB/oct`, `HPF ${fmtHz(f)}`, { filters: flt }); };
+      const a = named(assign(mk(hi), mk(lo)), `Higher cutoff (${fmtHz(hi)})`, `Lower cutoff (${fmtHz(lo)})`);
+      a.explain = 'A high-pass takes away weight first: the bottom octave of a kick or bass, then the warmth of everything else. On a full mix it also clears out mud. Higher cutoffs sound thinner and smaller, then telephone-like.';
+      return a;
+    },
+  },
+];
+
+const SPACE_SKILLS = [
+  {
+    id: 'r1', name: 'Reverb or dry', unit: '%', scale: 'log', start: 35, min: 0.5, max: 60, steps: [1.6, 1.3, 1.15, 1.07], prefer: ['vocal', 'drums', 'other', 'bass'], viz: 'reverb',
+    desc: 'A room or hall (1 to 2.2 s) is sent to one version, at a level that drops as you get it right. Dry stems from a multitrack show it best, since they have no reverb of their own.',
+    question: 'Which version has reverb on it?',
+    level: v => `reverb at ${fmtNum(v)}% (${Math.round(linToDb(v / 100))} dB)`,
+    score: v => `You can hear reverb at ${fmtNum(v)}% (${Math.round(linToDb(v / 100))} dB under the dry signal)`,
+    see: 'The decay of each version\'s reverb. The rings show the space of the one you\'re playing.',
+    dryAllowed: false,
+    async build(level, seg) {
+      const rt = rnd(1, 2.2), ir = makeIR(rt, seg.sr, Math.floor(Math.random() * 1e6)), wet = await convolve(seg, ir), env = irEnvelope(ir, seg.sr);
+      const rev = version(wetMix(seg, wet, level), `Reverb ${fmtNum(level)}% (${Math.round(linToDb(level / 100))} dB), RT60 ${rt.toFixed(1)} s`, `RT60 ${rt.toFixed(1)} s`, { rt, wet: level, irEnv: env });
+      const dry = version(cutPre(seg, seg.chs), 'Dry', '', { rt: 0, wet: 0 });
+      const a = named(assign(rev, dry), 'Reverb', 'Dry');
+      a.explain = 'Listen at the ends of notes and hits: the dry version stops dead, the reverb version leaves a soft tail and sits slightly further away. Quiet reverb shows up first as a sense of space or sheen, not as an obvious echo.';
+      return a;
+    },
+  },
+  {
+    id: 'r2', name: 'Reverb length', unit: '×', scale: 'log', start: 3, min: 1.05, max: 5, steps: [1.5, 1.25, 1.12, 1.05], prefer: ['vocal', 'drums', 'other', 'bass'], viz: 'reverb',
+    desc: 'The same reverb at the same level on both, with two decay times (RT60). Pick the longer one. The ratio between them shrinks as you get it right.',
+    question: 'Which version has the LONGER reverb?',
+    level: v => `decay ×${fmtNum(v)} apart`,
+    score: v => `You can hear a ×${fmtNum(v)} change in reverb time (for example 1 s vs ${fmtNum(v)} s)`,
+    see: 'Each version\'s decay. RT60 is how long the tail takes to fall 60 dB.',
+    dryAllowed: true,
+    async build(level, seg) {
+      const short = rnd(0.35, Math.min(1, 4 / level)), long = short * level, seed = Math.floor(Math.random() * 1e6);
+      const mk = async rt => { const ir = makeIR(rt, seg.sr, seed); return version(wetMix(seg, await convolve(seg, ir), 30), `Reverb 30%, RT60 ${fmtNum(rt)} s`, `RT60 ${fmtNum(rt)} s`, { rt, wet: 30, irEnv: irEnvelope(ir, seg.sr) }); };
+      const a = named(assign(await mk(long), await mk(short)), `Longer (${fmtNum(long)} s)`, `Shorter (${fmtNum(short)} s)`);
+      a.explain = 'Listen in the gaps: after a snare hit or at the end of a phrase, the longer reverb is still hanging there when the next sound arrives. A short one sounds like a room, a long one like a hall, then a cathedral.';
+      return a;
+    },
+  },
+  {
+    id: 'm1', name: 'Pan position', unit: '%', scale: 'lin', start: 60, min: 3, max: 100, steps: [15, 8, 4, 2], prefer: null, viz: 'pan',
+    desc: 'One element of a multitrack is panned to two different places. Pick the version where it sits further left. The distance between the two positions shrinks as you get it right (100% is centre to hard left).',
+    question: 'In which version is that element further LEFT?',
+    level: v => `${fmtNum(v)}% pan apart`,
+    score: v => `You can hear a ${fmtNum(v)}% move of the pan knob`,
+    see: 'Where each element sits on the stage, and a live vectorscope of what\'s playing.',
+    dryAllowed: true,
+    getSeg: rng => pickStems(rng, { spread: true }),
+    build(level, seg) {
+      const act = activeStems(seg, 12), i = act[Math.floor(Math.random() * act.length)], st = seg.stems[i], h = level / 200;
+      const c = rnd(-(1 - h), 1 - h) * 0.6, pans = seg.stems.map(s => s.pan || 0);
+      const mk = p => version(cutPre(seg, mixStems(seg.stems, { pan: { [i]: p } })), `${st.name} panned ${panName(p)}`, panName(p), { stem: i, pans: pans.map((x, j) => j === i ? p : x) });
+      const a = named(assign(mk(c - h), mk(c + h)), `${st.name} further left`, `${st.name} further right`);
+      a.question = `In which version is ${st.label || '“' + st.name + '”'} further LEFT?`;
+      a.explain = 'Lock onto that one part and point at it. Switch quickly between A and B: a pan move sounds like the part jumping sideways while everything else stays still. Dry is where it started.';
+      return a;
+    },
+  },
+  {
+    id: 'm2', name: 'Stereo width', unit: 'dB', scale: 'lin', start: 9, min: 0.5, max: 12, steps: [3, 1.5, 0.75, 0.4], prefer: null, viz: 'width',
+    desc: 'Mid/side width: the side signal (what differs between left and right) is turned up in one version and down in the other. Dry is in between. Uses a multitrack with its parts spread across the stage.',
+    question: 'Which version is WIDER?',
+    level: v => `side ${fmtNum(v)} dB apart`,
+    score: v => `You can hear a ${fmtNum(v)} dB change in stereo width`,
+    see: 'A live vectorscope: a vertical line is mono, a wide round cloud is wide. The bars compare each version\'s side level.',
+    dryAllowed: true,
+    getSeg: rng => pickStems(rng, { spread: true }),
+    build(level, seg) {
+      const base = sideToMidDb(seg.chs, seg.pre), h = level / 2;
+      const mk = d => version(widened(seg, d), `Side ${sgn(d)} dB`, `side/mid ${fmtNum(base + d)} dB`, { sideDb: d, sm: base + d });
+      const a = named(assign(mk(h), mk(-h)), 'Wider', 'Narrower');
+      a.explain = 'The wider version spreads parts further out and the centre (vocal, kick, bass) seems to get a little smaller. The narrower one pulls everything toward the middle and the centre gets denser and louder.';
+      return a;
+    },
+  },
+  {
+    id: 's1', name: 'Saturation', unit: 'dB', scale: 'lin', start: 18, min: 0.5, max: 30, steps: [4, 2, 1, 0.5], prefer: ['vocal', 'bass', 'mix'], viz: 'sat',
+    desc: 'A tape/tube-style saturator, driven harder or softer, on one version. Clean on the other. Both are loudness-matched. The drive comes down as you get it right.',
+    question: 'Which version is SATURATED?',
+    level: v => `${fmtNum(v)} dB of drive`,
+    score: v => `You can hear saturation at ${fmtNum(v)} dB of drive`,
+    see: 'The saturator\'s curve (a straight line is clean), and a live spectrum: watch for extra harmonics above the notes.',
+    dryAllowed: false,
+    build(level, seg) {
+      const sat = version(saturated(seg, level), `Saturator, drive +${fmtNum(level)} dB`, `drive ${sgn(level)} dB`, { drive: level });
+      const clean = version(cutPre(seg, seg.chs), 'Clean', '', { drive: null });
+      const a = named(assign(sat, clean), 'Saturated', 'Clean');
+      a.explain = 'Light saturation shows up as density and warmth: notes sound thicker, a little more forward, the peaks rounded. More drive adds fuzz on loud notes and makes bass audible higher up the spectrum, as harmonics.';
+      return a;
+    },
+  },
+];
+const panName = p => Math.abs(p) < 0.005 ? 'centre' : `${Math.round(Math.abs(p) * 100)}% ${p < 0 ? 'left' : 'right'}`;
+
+/* ---------- The training path: four stages, unlocked in order ---------- */
+const STAGES = [
+  { id: 'levels', name: 'Levels', color: '#3ccf8e', blurb: 'Hear small level and balance changes', skills: LEVEL_SKILLS, requires: [], gate: 3 },
+  { id: 'comp', name: 'Compression', color: '#6ea8ff', blurb: 'Amount, attack, release, ratio, character', skills: COMP_SKILLS, requires: ['levels'], gate: 2 },
+  { id: 'eq', name: 'EQ', color: '#b18cff', blurb: 'Boosts, cuts, frequencies, filters', skills: EQ_SKILLS, requires: ['levels'], gate: 2 },
+  { id: 'space', name: 'Space, stereo & color', color: '#2dd4bf', blurb: 'Reverb, pan, width, saturation', skills: SPACE_SKILLS, requires: ['comp', 'eq'], gate: 0 },
+];
+const STAGE = Object.fromEntries(STAGES.map(s => [s.id, s]));
+STAGES.forEach(st => st.skills.forEach(s => s.stage = st));
+const SKILLS = STAGES.flatMap(st => st.skills);
 const SKILL = Object.fromEntries(SKILLS.map(s => [s.id, s]));
+SKILLS.forEach(s => s.dryAllowed ??= true);
 
 /* =====================================================================
    Staircase: 2-down / 1-up, step size shrinks every 2 reversals
@@ -1086,27 +1773,68 @@ function runThreshold(run, skill) {
 }
 function bestThreshold(id) { const r = skState(id).runs; return r.length ? Math.min(...r.map(x => x.threshold)) : null; }
 function latestThreshold(id) { const r = skState(id).runs; return r.length ? r[r.length - 1].threshold : null; }
-function isUnlocked(i) { return store.settings.unlockAll || i === 0 || skState(SKILLS[i - 1].id).runs.length > 0; }
+function isMeasured(s) { const st = skState(s.id); return st.runs.length > 0 || (st.legacy || []).length > 0; }
+// A stage opens once the stages it builds on have their first `gate` steps measured (or if you've already used it)
+function stageGateMet(st) { return st.skills.slice(0, st.gate || st.skills.length).every(isMeasured); }
+function stageUnlocked(st) { return store.settings.unlockAll || st.requires.every(r => stageGateMet(STAGE[r])) || st.skills.some(isMeasured); }
+function isUnlocked(s) {
+  if (!stageUnlocked(s.stage)) return false;
+  const i = s.stage.skills.indexOf(s);
+  return store.settings.unlockAll || i === 0 || isMeasured(s) || isMeasured(s.stage.skills[i - 1]);
+}
+const unlockedSet = () => new Set(SKILLS.filter(isUnlocked).map(s => s.id));
 
 /* =====================================================================
    Trainer UI
    ===================================================================== */
 let q = null;           // current question
 let state = 'idle';     // idle | preparing | question | answered | finished
+// The path starts with levels now. Send everyone there once, whatever step they were on before.
+if ((store.pathVersion || 0) < 1) { store.settings.currentSkill = 'l1'; store.pathVersion = 1; save(); }
 let curSkill = SKILL[store.settings.currentSkill] || SKILLS[0];
-if (!isUnlocked(SKILLS.indexOf(curSkill))) curSkill = SKILLS[0];
+if (!isUnlocked(curSkill)) curSkill = SKILLS[0];
 
+const expanded = new Set(); let expandedFor = null;
+function lockText(stg) {
+  return 'Opens after ' + stg.requires.map(r => { const R = STAGE[r]; return R.gate && R.gate < R.skills.length ? `the first ${R.gate} ${R.name} steps` : `all ${R.name} steps`; }).join(' and ');
+}
 function renderLadder() {
   const el = $('ladder'); el.innerHTML = '';
-  SKILLS.forEach((s, i) => {
-    const st = skState(s.id), un = isUnlocked(i), thr = latestThreshold(s.id);
-    const d = document.createElement('div');
-    d.className = 'step' + (s === curSkill ? ' active' : '') + (un ? '' : ' locked');
-    let sub = un ? (thr != null ? `Threshold ${fmtNum(thr)} ${s.unit} · ${st.runs.length} run${st.runs.length > 1 ? 's' : ''}` : (st.run ? `In progress · ${st.run.reversals.length}/${REVERSALS} reversals` : 'Not measured yet')) : '🔒 Finish the step above to unlock';
-    d.innerHTML = `<div class="t">${i + 1}. ${s.name}</div><div class="s">${sub}</div>`;
-    if (un) d.onclick = () => { if (s !== curSkill) { curSkill = s; store.settings.currentSkill = s.id; save(); startQuestion(); renderLadder(); } };
-    el.appendChild(d);
+  // Open the current stage; when you move to another stage, the old one folds away
+  if (expandedFor !== curSkill.stage) { expanded.clear(); expanded.add(curSkill.stage.id); expandedFor = curSkill.stage; }
+  STAGES.forEach((stg, si) => {
+    const open = stageUnlocked(stg), done = stg.skills.filter(s => latestThreshold(s.id) != null).length, pct = done / stg.skills.length;
+    const box = document.createElement('div');
+    box.className = 'stage' + (open ? '' : ' locked') + (stg === curSkill.stage ? ' current' : '') + (open && expanded.has(stg.id) ? ' expanded' : '');
+    box.style.setProperty('--sc', stg.color);
+    box.innerHTML = `<div class="stage-head" role="button" tabindex="${open ? 0 : -1}" aria-expanded="${expanded.has(stg.id)}">
+      <svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="bg"/><circle cx="18" cy="18" r="15" class="fg" style="stroke-dasharray:${(pct * 94.25).toFixed(1)} 94.25${pct ? "" : ";opacity:0"}"/><text x="18" y="22.5" text-anchor="middle">${open ? si + 1 : '🔒'}</text></svg>
+      <div><div class="stage-name">${stg.name}</div><div class="stage-sub">${open ? `${done} of ${stg.skills.length} measured · ${stg.blurb}` : lockText(stg)}</div></div>
+      ${open ? '<span class="chev">▸</span>' : ''}</div><div class="steps"><div></div></div>`;
+    const head = box.firstElementChild, list = box.querySelector('.steps > div');
+    if (open) {
+      const toggle = () => { expanded.has(stg.id) ? expanded.delete(stg.id) : expanded.add(stg.id); box.classList.toggle('expanded'); head.setAttribute('aria-expanded', box.classList.contains('expanded')); };
+      head.onclick = toggle; head.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggle(); } };
+    }
+    stg.skills.forEach((s, i) => {
+      const st = skState(s.id), un = isUnlocked(s), thr = latestThreshold(s.id);
+      const d = document.createElement('div');
+      d.className = 'step' + (s === curSkill ? ' active' : '') + (un ? '' : ' locked') + (thr != null ? ' done' : '');
+      const sub = un ? (thr != null ? `Threshold ${fmtNum(thr)} ${s.unit} · ${st.runs.length} run${st.runs.length > 1 ? 's' : ''}` : (st.run ? `In progress · ${st.run.reversals.length}/${REVERSALS} reversals` : 'Not measured yet')) : '🔒 Finish the step above to unlock';
+      d.innerHTML = `<span class="n">${thr != null ? '✓' : i + 1}</span><div><div class="t">${s.name}</div><div class="s">${sub}</div></div>`;
+      if (un) d.onclick = () => { if (s !== curSkill) { curSkill = s; store.settings.currentSkill = s.id; save(); startQuestion(); renderLadder(); } };
+      list.appendChild(d);
+    });
+    el.appendChild(box);
   });
+}
+// The current run's staircase: each answer as a dot (green right, red wrong), height = how hard it was
+function runTrackSvg(run, s) {
+  if (!run || !run.track.length) return '';
+  const tr = run.track.slice(-28), W = 240, H = 30, tf = v => s.scale === 'log' ? Math.log(v) : v;
+  const vals = tr.map(t => tf(t[0])); let lo = Math.min(...vals), hi = Math.max(...vals); if (hi - lo < 1e-6) { lo -= 1; hi += 1; }
+  const pts = tr.map((t, i) => [6 + i * (W - 12) / 27, 4 + (tf(t[0]) - lo) / (hi - lo) * (H - 8)]); // harder (lower) values sit higher
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-label="This run so far"><polyline fill="none" stroke="#3a4354" stroke-width="1.5" points="${pts.map(p => p.join(',')).join(' ')}"/>${pts.map((p, i) => `<circle ${i === pts.length - 1 ? 'class="new"' : ''} cx="${p[0]}" cy="${p[1]}" r="3.6" fill="${tr[i][1] ? '#3ccf8e' : '#ff6b6b'}"/>`).join('')}</svg>`;
 }
 function renderSourceSel() {
   const sel = $('sourceSel'), v = store.settings.sourceId;
@@ -1117,14 +1845,22 @@ function renderSourceSel() {
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 function renderTrainer() {
-  const s = curSkill, run = skState(s.id).run;
-  $('skillTitle').textContent = `${SKILLS.indexOf(s) + 1}. ${s.name}`;
+  const s = curSkill, run = skState(s.id).run, stg = s.stage;
+  $('stageChip').textContent = `Stage ${STAGES.indexOf(stg) + 1} · ${stg.name}`;
+  $('stageChip').style.setProperty('--sc', stg.color);
+  $('skillTitle').textContent = `${stg.skills.indexOf(s) + 1}. ${s.name}`;
   $('skillDesc').textContent = s.desc;
+  unitLbl.hidden = !s.units;
   $('levelBadge').textContent = run ? 'Level: ' + s.level(run.value) : '';
-  $('runMeta').textContent = run ? `Run: question ${run.trials + (state === 'question' ? 1 : 0)} · reversals ${run.reversals.length}/${REVERSALS} · ${run.trials ? Math.round(100 * run.correct / run.trials) : 0}% right` + (q ? ` · Audio: ${q.seg.src.name}${q.seg.src.builtin ? '' : ' @ ' + q.seg.start.toFixed(1) + ' s'}` : '') : '';
-  $('questionText').textContent = state === 'idle' ? 'Press Start to begin.' : state === 'preparing' ? 'Preparing audio…' : s.question;
+  $('runMeta').textContent = run ? `Question ${run.trials + (state === 'question' ? 1 : 0)} · reversals ${run.reversals.length}/${REVERSALS} · ${run.trials ? Math.round(100 * run.correct / run.trials) : 0}% right` + (q ? ` · ${q.seg.src.name}${q.seg.src.builtin ? '' : ' @ ' + q.seg.start.toFixed(1) + ' s'}` : '') : '';
+  const trk = runTrackSvg(run, s); if ($('runTrack').dataset.k !== trk) { $('runTrack').innerHTML = trk; $('runTrack').dataset.k = trk; }
+  $('questionText').textContent = state === 'idle' ? 'Press Start to begin.' : state === 'preparing' ? 'Preparing audio…' : (q && q.question) || s.question;
   const hasQ = q && (state === 'question' || state === 'answered');
-  ['A', 'B'].forEach(k => { const b = $('l' + k); b.disabled = !hasQ; b.firstChild.textContent = state === 'answered' ? `${k}: ${q.names[k]}` : k; });
+  ['A', 'B'].forEach(k => {
+    const b = $('l' + k); b.disabled = !hasQ; b.firstChild.textContent = state === 'answered' ? `${k}: ${q.names[k]}` : k;
+    const right = state === 'answered' && q.correct === k, wrong = state === 'answered' && q.choice === k && q.choice !== q.correct;
+    for (const el of [b, $('ans' + k)]) { el.classList.toggle('right', right); el.classList.toggle('wrong', wrong); }
+  });
   $('lD').disabled = !hasQ || (!s.dryAllowed && state !== 'answered');
   $('ansA').disabled = $('ansB').disabled = state !== 'question';
   $('nextBtn').textContent = state === 'idle' ? 'Start' : state === 'finished' ? 'Start next run' : 'Next';
@@ -1135,6 +1871,15 @@ function renderTrainer() {
   ['A', 'B', 'D'].forEach(k => $('l' + k).classList.toggle('on', Player.playing && Player.current === k));
 }
 Player.onChange = renderTrainer;
+// Unit picker for the steps that work with either compressor (made here so the page layout stays untouched)
+const unitLbl = document.createElement('label');
+unitLbl.className = 'small muted'; unitLbl.id = 'unitLbl'; unitLbl.textContent = 'Unit ';
+const unitSel = document.createElement('select'); unitSel.id = 'unitSel';
+unitSel.innerHTML = UNIT_CHOICES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+unitSel.value = store.settings.compUnit;
+unitSel.onchange = () => { store.settings.compUnit = unitSel.value; save(); if (state === 'question' || state === 'answered') startQuestion(); };
+unitLbl.appendChild(unitSel);
+$('sourceSel').parentNode.before(unitLbl);
 
 async function startQuestion() {
   const s = curSkill, st = skState(s.id);
@@ -1143,10 +1888,10 @@ async function startQuestion() {
   renderTrainer();
   await new Promise(r => setTimeout(r, 20));
   try {
-    const seg = await pickSegment(s);
-    const built = s.build(st.run.value, seg);
+    const seg = s.getSeg ? await s.getSeg(Math.random) : await pickSegment(s);
+    const built = await s.build(st.run.value, seg);
     const versions = finalize({ A: built.A, B: built.B, D: renderDry(seg) }, SR);
-    q = { skill: s, seg, versions, correct: built.correct, names: built.names, explain: built.explain, level: st.run.value, startedAt: Date.now() };
+    q = { skill: s, seg, versions, correct: built.correct, names: built.names, explain: built.explain, question: built.question, level: st.run.value, startedAt: Date.now(), overview: overview(versions.D.chs) };
     if (Player.current === 'D' && !s.dryAllowed) Player.current = 'A';
     if (!Player.playing || !store.settings.autoPlay) Player.current = 'A';
     const keepPlaying = Player.playing && store.settings.autoPlay;
@@ -1161,24 +1906,27 @@ async function startQuestion() {
   renderTrainer(); renderLadder();
 }
 
+const lcFirst = (t) => /^[A-Z][A-Z0-9]/.test(t) ? t : t[0].toLowerCase() + t.slice(1);
 function answer(choice) {
   if (state !== 'question') return;
   const s = curSkill, st = skState(s.id), run = st.run;
   const correct = choice === q.correct;
+  q.choice = choice; q.revealAt = performance.now();
   st.total++; if (correct) st.correct++;
   const before = run.value;
+  q.unlockedBefore = unlockedSet();
   stepRun(run, s, correct);
   markActive();
   state = 'answered';
   const fb = $('feedback'); fb.hidden = false; fb.className = correct ? 'ok' : 'bad';
   const other = q.correct === 'A' ? 'B' : 'A';
-  const row = (k) => { const v = q.versions[k]; return `<tr><td class="tag${k}">${k}</td><td>${q.names[k]}</td><td class="muted">${fmtP(v.params)}</td><td>${v.params ? `Peak GR ${v.peakGR.toFixed(1)} dB · avg ${v.avgGR.toFixed(1)} dB` : ''}</td></tr>`; };
+  const row = (k) => { const v = q.versions[k]; return `<tr><td class="tag${k}">${k}</td><td>${q.names[k]}</td><td class="muted">${fmtP(v.params)}</td><td>${v.gr ? `Peak GR ${v.peakGR.toFixed(1)} dB · avg ${v.avgGR.toFixed(1)} dB` : v.stat || ''}</td></tr>`; };
   const nextNote = run.done ? '' : (run.value < before ? 'Next one gets harder.' : run.value > before ? 'Next one gets easier.' : 'One more right in a row and it gets harder.');
-  fb.innerHTML = `<div class="head">${correct ? '✓ Right' : '✗ Not this time'}: ${q.correct} was the ${q.names[q.correct].toLowerCase()} version.</div>
+  fb.innerHTML = `<div class="head">${correct ? '✓ Right' : '✗ Not this time'}: ${q.correct} was the ${lcFirst(q.names[q.correct])} version.</div>
     <div class="small muted">You answered ${choice}. This question was set at ${s.level(before)}. ${nextNote}</div>
     <table>${row('A')}${row('B')}</table>
     <div class="small">${q.explain}</div>
-    <div class="small muted" style="margin-top:6px">Switch between A, B and Dry to hear it again. The meter above now shows each version's gain reduction.</div>`;
+    <div class="small muted" style="margin-top:6px">Switch between A, B and Dry to hear it again. ${s.see || ''}</div>`;
   if (run.done) finishRun();
   save();
   renderTrainer(); renderLadder(); renderToday();
@@ -1191,11 +1939,11 @@ function finishRun() {
   st.runs.push({ date: new Date().toISOString(), threshold: thr, trials: run.trials, accuracy: run.correct / run.trials, reversals: run.reversals.length });
   st.run = null;
   state = 'finished';
-  const idx = SKILLS.indexOf(s), unlocked = idx + 1 < SKILLS.length && st.runs.length === 1 && !store.settings.unlockAll;
+  const newly = SKILLS.filter(x => isUnlocked(x) && !q.unlockedBefore.has(x.id));
   const box = $('runDone'); box.hidden = false;
   box.innerHTML = `<div style="font-weight:700;font-size:17px">Run complete: ${s.score(thr)}.</div>
     <div class="small" style="margin-top:4px">${run.trials} questions, ${Math.round(100 * run.correct / run.trials)}% right${prevBest != null ? `. Previous best: ${fmtNum(prevBest)} ${s.unit}${thr < prevBest ? ', so this is a new best' : ''}` : ''}.</div>
-    ${unlocked ? `<div class="small" style="margin-top:4px">Step ${idx + 2}, ${SKILLS[idx + 1].name}, is now unlocked.</div>` : ''}
+    ${newly.length ? `<div class="small" style="margin-top:4px">Unlocked: ${newly.map(x => `<b style="color:${x.stage.color}">${x.stage.name}: ${x.name}</b>`).join(', ')}.</div>` : ''}
     <div class="small muted" style="margin-top:4px">Press Start next run to measure again, or pick another step on the left.</div>`;
 }
 
@@ -1210,42 +1958,367 @@ function renderToday() {
   $('todayBar').style.width = Math.min(100, m / 30 * 100) + '%';
 }
 
-/* ---------- gain reduction meter ---------- */
-const COLORS = { A: '#6aa9ff', B: '#ffb35c', D: '#b9c0cc' };
-function drawMeter() {
-  const c = $('meter'), g = c.getContext('2d');
-  const W = c.width, H = c.height, plotW = W - 70, top = 12, plotH = H - 30;
-  g.clearRect(0, 0, W, H);
-  if (q && (state === 'question' || state === 'answered' || state === 'finished')) {
-    const pos = Player.pos(), dur = Player.dur;
-    const reveal = state !== 'question';
-    if (reveal) {
-      let maxGR = 3;
-      for (const k of ['A', 'B']) { const gr = q.versions[k].gr; if (gr) for (const v of gr) maxGR = Math.max(maxGR, v); }
-      maxGR = Math.ceil(maxGR * 1.1);
-      g.font = '20px sans-serif'; g.fillStyle = '#6b7383'; g.strokeStyle = '#2a303b'; g.lineWidth = 1;
-      const stepDb = maxGR > 18 ? 6 : 3;
-      for (let d = 0; d <= maxGR; d += stepDb) { const y = top + d / maxGR * plotH; g.beginPath(); g.moveTo(0, y); g.lineTo(plotW, y); g.stroke(); g.fillText('-' + d, plotW + 6, y + 7); }
-      for (const k of ['A', 'B']) {
-        const gr = q.versions[k].gr; if (!gr) continue;
-        g.strokeStyle = COLORS[k]; g.lineWidth = Player.current === k ? 3 : 1.4; g.globalAlpha = Player.current === k || !Player.playing ? 1 : 0.55;
-        g.beginPath();
-        for (let i = 0; i < gr.length; i++) { const x = i / gr.length * plotW, y = top + gr[i] / maxGR * plotH; i ? g.lineTo(x, y) : g.moveTo(x, y); }
-        g.stroke(); g.globalAlpha = 1;
-      }
-      g.fillStyle = '#9aa3b2'; g.fillText('Gain reduction (dB)', 8, H - 6);
-      if (pos != null) {
-        const v = q.versions[Player.current], gr = v.gr; const val = gr ? gr[Math.min(gr.length - 1, Math.floor(pos / dur * gr.length))] : 0;
-        g.fillStyle = COLORS[Player.current]; g.fillRect(plotW + 40, top, 22, val / maxGR * plotH);
-        g.fillText(val.toFixed(1), plotW + 2, H - 6);
-      }
-    } else {
-      g.fillStyle = '#6b7383'; g.font = '22px sans-serif';
-      g.fillText('The gain reduction meter appears after you answer.', 16, H / 2 + 6);
-    }
-    if (pos != null) { const x = pos / dur * plotW; g.strokeStyle = '#ffffffaa'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+/* =====================================================================
+   Visualizer: one canvas under the listen buttons.
+   While you answer it shows only the clip's waveform and where you are in it,
+   so it never gives the answer away. Once you answer, the waveform shrinks
+   to a strip and the drill's own picture animates in above it.
+   ===================================================================== */
+const COLORS = { A: '#5ea2ff', B: '#ffa94d', D: '#b4bccb' };
+const VBG = '#0d1117';
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const spring = t => t >= 1 ? 1 : 1 - Math.exp(-6 * t) * Math.cos(9 * t); // overshoots a little, then settles
+const Viz = {
+  c: null, g: null, W: 0, H: 0, sm: {}, pk: {}, spec: null, tdL: null, tdR: null, scope: null,
+  init() { this.c = $('viz'); this.g = this.c.getContext('2d'); },
+  fit() {
+    const r = this.c.getBoundingClientRect(), d = window.devicePixelRatio || 1, w = Math.round(r.width * d), h = Math.round(r.height * d);
+    if (w && (w !== this.c.width || h !== this.c.height)) { this.c.width = w; this.c.height = h; }
+    this.W = r.width; this.H = r.height; this.g.setTransform(d, 0, 0, d, 0, 0);
+  },
+  smooth(key, target, k = 0.25) { const v = this.sm[key] ?? target; return this.sm[key] = v + (target - v) * k; },
+  peak(key, v, now) { const p = this.pk[key]; if (!p || v >= p.v || now - p.t > 900) this.pk[key] = { v, t: now }; return this.pk[key].v; },
+};
+const vfont = (size, w = 600) => `${w} ${size}px Inter, -apple-system, "Segoe UI", system-ui, sans-serif`;
+function vtext(g, s, x, y, { size = 12, color = '#a2abba', align = 'left', w = 600, base = 'alphabetic' } = {}) { g.font = vfont(size, w); g.fillStyle = color; g.textAlign = align; g.textBaseline = base; g.fillText(s, x, y); }
+function rrect(g, x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); }
+const playFrac = () => { const p = Player.pos(); return p == null ? null : p / Player.dur; };
+const atFrac = (arr, f) => arr[clamp(Math.floor(f * arr.length), 0, arr.length - 1)];
+const verKeys = () => ['A', 'B'];
+const isCur = k => !Player.playing || Player.current === k;
+function meanDb(arr) { let s = 0; for (const v of arr) s += Math.pow(10, v / 10); return 10 * Math.log10(s / arr.length + 1e-12); }
+function overview(chs, cols = 480) {
+  const n = chs[0].length, o = new Float32Array(cols), step = n / cols;
+  for (let c = 0; c < cols; c++) { let m = 0; const e = Math.min(n, Math.floor((c + 1) * step)); for (let i = Math.floor(c * step); i < e; i += 4) { const a = Math.abs(chs[0][i] + (chs[1] || chs[0])[i]) / 2; if (a > m) m = a; } o[c] = m; }
+  const mx = Math.max(...o) || 1; for (let c = 0; c < cols; c++) o[c] /= mx;
+  return o;
+}
+// Live analysis of whatever is playing (only drawn after you answer)
+function liveSpectrum() {
+  const an = Player.anM; if (!an) return null;
+  if (!Viz.spec || Viz.spec.length !== an.frequencyBinCount) Viz.spec = new Float32Array(an.frequencyBinCount);
+  an.getFloatFrequencyData(Viz.spec); return Viz.spec;
+}
+const fx = (f, R) => R.x + Math.log(f / 20) / Math.log(1000) * R.w; // 20 Hz to 20 kHz
+function drawFreqGrid(g, R, dbLo, dbHi, yOf) {
+  g.strokeStyle = '#1f2632'; g.lineWidth = 1;
+  for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) { const x = fx(f, R); g.beginPath(); g.moveTo(x, R.y); g.lineTo(x, R.y + R.h); g.stroke(); vtext(g, f >= 1000 ? f / 1000 + 'k' : f, x, R.y + R.h + 13, { size: 10.5, color: '#737d8e', align: 'center' }); }
+  if (yOf) for (let d = Math.ceil(dbLo / 6) * 6; d <= dbHi; d += 6) { const y = yOf(d); g.strokeStyle = d === 0 ? '#3a4354' : '#1f2632'; g.beginPath(); g.moveTo(R.x, y); g.lineTo(R.x + R.w, y); g.stroke(); vtext(g, (d > 0 ? '+' : '') + d, R.x - 6, y + 4, { size: 10.5, color: '#737d8e', align: 'right' }); }
+}
+function drawLiveSpectrum(g, R, color, alpha = 0.32) {
+  const sp = liveSpectrum(); if (!sp || !Player.playing) return;
+  const bin = ctx.sampleRate / 2 / sp.length, yOf = db => R.y + R.h - clamp((db + 100) / 80, 0, 1) * R.h;
+  g.beginPath(); g.moveTo(R.x, R.y + R.h);
+  for (let px = 0; px <= R.w; px += 2) {
+    const f = 20 * Math.pow(1000, px / R.w), i = Math.max(1, Math.round(f / bin)); let m = -140;
+    const span = Math.max(1, Math.round(f * 0.03 / bin)); for (let j = i; j < Math.min(sp.length, i + span); j++) if (sp[j] > m) m = sp[j];
+    g.lineTo(R.x + px, Viz.smooth('sp' + px, yOf(m), 0.35));
   }
-  requestAnimationFrame(drawMeter);
+  g.lineTo(R.x + R.w, R.y + R.h); g.closePath();
+  const gr = g.createLinearGradient(0, R.y, 0, R.y + R.h); gr.addColorStop(0, color + Math.round(alpha * 255).toString(16).padStart(2, '0')); gr.addColorStop(1, color + '00');
+  g.fillStyle = gr; g.fill();
+}
+function drawScope(g, x, y, s, color) {
+  const aL = Player.anL, aR = Player.anR; if (!aL) return;
+  if (!Viz.scope || Viz.scope.width !== Math.round(s * 2)) { Viz.scope = document.createElement('canvas'); Viz.scope.width = Viz.scope.height = Math.round(s * 2); }
+  const o = Viz.scope.getContext('2d'), S = Viz.scope.width;
+  o.fillStyle = 'rgba(13,17,23,0.28)'; o.fillRect(0, 0, S, S);
+  if (Player.playing) {
+    if (!Viz.tdL) { Viz.tdL = new Float32Array(aL.fftSize); Viz.tdR = new Float32Array(aR.fftSize); }
+    aL.getFloatTimeDomainData(Viz.tdL); aR.getFloatTimeDomainData(Viz.tdR);
+    o.fillStyle = color; o.globalAlpha = 0.55;
+    for (let i = 0; i < Viz.tdL.length; i += 2) { const l = Viz.tdL[i], r = Viz.tdR[i], px = S / 2 + (r - l) * S * 0.62, py = S / 2 - (l + r) * S * 0.62; o.fillRect(px, py, 1.6, 1.6); }
+    o.globalAlpha = 1;
+  }
+  g.save(); rrect(g, x, y, s, s, 10); g.fillStyle = VBG; g.fill(); g.clip(); g.drawImage(Viz.scope, x, y, s, s); g.restore();
+  g.strokeStyle = '#2b3240'; g.lineWidth = 1; rrect(g, x + 0.5, y + 0.5, s - 1, s - 1, 10); g.stroke();
+  g.setLineDash([3, 4]); g.beginPath(); g.moveTo(x + s / 2, y + 8); g.lineTo(x + s / 2, y + s - 8); g.moveTo(x + 8, y + s / 2); g.lineTo(x + s - 8, y + s / 2); g.stroke(); g.setLineDash([]);
+  vtext(g, 'M', x + s / 2 + 5, y + 16, { size: 10, color: '#737d8e' }); vtext(g, 'L', x + 10, y + s / 2 - 5, { size: 10, color: '#737d8e' }); vtext(g, 'R', x + s - 10, y + s / 2 - 5, { size: 10, color: '#737d8e', align: 'right' });
+  if (!Player.playing) vtext(g, 'Play to see the stereo image', x + s / 2, y + s - 12, { size: 11, color: '#737d8e', align: 'center' });
+}
+
+// ---- the clip itself: waveform with a playhead, the only thing shown before you answer
+function drawWave(g, R, rv, now) {
+  const ov = q.overview; if (!ov) return;
+  const f = playFrac(), cur = Player.current, col = COLORS[cur], mid = R.y + R.h / 2, bw = R.w / ov.length;
+  const amp = R.h * (0.44 - 0.06 * rv);
+  for (let i = 0; i < ov.length; i++) {
+    const x = R.x + i * bw, played = f != null && i / ov.length <= f, near = f != null ? Math.max(0, 1 - Math.abs(i / ov.length - f) * 40) : 0;
+    const h = Math.max(1, ov[i] * amp * (1 + near * 0.12));
+    g.fillStyle = played ? col : '#2c3546'; g.globalAlpha = played ? 0.55 + near * 0.45 : 1;
+    g.fillRect(x, mid - h, Math.max(1, bw - 0.6), h * 2);
+  }
+  g.globalAlpha = 1;
+  if (f != null) {
+    const x = R.x + f * R.w;
+    g.save(); g.shadowColor = col; g.shadowBlur = 12; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, R.y + 4); g.lineTo(x, R.y + R.h - 4); g.stroke(); g.restore();
+  }
+  if (rv < 0.5) {
+    const a = 1 - rv * 2; g.globalAlpha = a;
+    const label = Player.playing ? `Playing ${cur === 'D' ? 'Dry' : cur}` : 'Stopped';
+    rrect(g, 14, 12, 18 + g.measureText(label).width + 40, 26, 13); g.fillStyle = '#181c24e6'; g.fill();
+    g.beginPath(); g.arc(30, 25, 4 + (Player.playing ? Math.sin(now / 180) * 1.2 : 0), 0, 7); g.fillStyle = Player.playing ? col : '#737d8e'; g.fill();
+    vtext(g, label, 42, 29.5, { size: 12.5, color: '#edf0f5', w: 650 });
+    vtext(g, state === 'question' ? 'The analysis appears after you answer' : '', Viz.W - 16, 29.5, { size: 12, color: '#737d8e', align: 'right' });
+    g.globalAlpha = 1;
+  }
+}
+function drawIdle(g, W, H, now) {
+  const prep = state === 'preparing', n = 64, bw = W / n, t = now / (prep ? 260 : 900);
+  for (let i = 0; i < n; i++) {
+    const h = (0.18 + 0.5 * Math.abs(Math.sin(i * 0.37 + t) * Math.cos(i * 0.13 - t * 0.6))) * H * (prep ? 0.5 : 0.32);
+    g.fillStyle = '#6ea8ff'; g.globalAlpha = 0.08 + 0.1 * Math.abs(Math.sin(i * 0.2 + t));
+    rrect(g, i * bw + 2, H / 2 - h / 2, bw - 4, h, 3); g.fill();
+  }
+  g.globalAlpha = 1;
+  vtext(g, prep ? 'Preparing audio…' : state === 'finished' ? 'Run complete' : 'Press Start to begin', W / 2, H / 2 + 6, { size: 16, color: '#a2abba', align: 'center', w: 650 });
+}
+
+// ---- level: meters for A and B, and their level over time
+function viewLevel(g, R, rv, now) {
+  const f = playFrac(), lo = -44, hi = -4, yOf = db => R.y + R.h - clamp((db - lo) / (hi - lo), 0, 1) * R.h;
+  const mw = 34, gap = 22;
+  verKeys().forEach((k, j) => {
+    const v = q.versions[k], x = R.x + 30 + j * (mw + gap);
+    const target = f != null && Player.playing ? atFrac(v.env, f) : meanDb(v.env);
+    const val = Viz.smooth('lv' + k, lo + (target - lo) * rv, 0.3), pk = Viz.peak('lv' + k, val, now);
+    rrect(g, x, R.y, mw, R.h, 7); g.fillStyle = '#161b23'; g.fill();
+    const y = yOf(val), gr = g.createLinearGradient(0, R.y + R.h, 0, R.y); gr.addColorStop(0, COLORS[k] + '55'); gr.addColorStop(1, COLORS[k]);
+    g.save(); rrect(g, x, R.y, mw, R.h, 7); g.clip(); g.fillStyle = gr; g.globalAlpha = isCur(k) ? 1 : 0.5; g.fillRect(x, y, mw, R.y + R.h - y); g.restore();
+    g.fillStyle = '#fff'; g.fillRect(x + 3, yOf(pk) - 1, mw - 6, 2);
+    vtext(g, k, x + mw / 2, R.y + R.h + 16, { size: 14, color: COLORS[k], align: 'center', w: 750 });
+  });
+  for (let d = -40; d <= -8; d += 8) vtext(g, d, R.x + 22, yOf(d) + 4, { size: 10.5, color: '#737d8e', align: 'right' });
+  // over time
+  const P = { x: R.x + 30 + 2 * (mw + gap) + 20, y: R.y, w: R.w - (30 + 2 * (mw + gap) + 20), h: R.h };
+  g.strokeStyle = '#1f2632'; g.lineWidth = 1;
+  for (let d = -40; d <= -8; d += 8) { g.beginPath(); g.moveTo(P.x, yOf(d)); g.lineTo(P.x + P.w, yOf(d)); g.stroke(); }
+  verKeys().forEach(k => {
+    const e = q.versions[k].env, n = Math.max(2, Math.floor(e.length * rv));
+    g.beginPath(); for (let i = 0; i < n; i++) { const x = P.x + i / (e.length - 1) * P.w, y = yOf(e[i]); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.strokeStyle = COLORS[k]; g.lineWidth = isCur(k) && Player.playing ? 2.6 : 1.6; g.globalAlpha = isCur(k) ? 1 : 0.5; g.stroke(); g.globalAlpha = 1;
+  });
+  if (f != null) { g.strokeStyle = '#ffffff66'; g.beginPath(); g.moveTo(P.x + f * P.w, P.y); g.lineTo(P.x + f * P.w, P.y + P.h); g.stroke(); }
+  const up = q.versions.A.viz.gainDb > 0 ? 'A' : 'B', d = q.versions[up].viz.gainDb;
+  vtext(g, `${up} is ${fmtNum(d)} dB louder`, P.x + P.w, R.y + 4, { size: 17, color: COLORS[up], align: 'right', w: 750, base: 'top' });
+  vtext(g, 'Short-term level, 50 ms RMS (dBFS)', P.x, R.y + 4, { size: 11.5, color: '#737d8e', base: 'top' });
+}
+
+// ---- balance: a small mixer, with the moved fader's A and B positions
+function stemEnvs() { return q.stemEnv ||= q.seg.stems.map(s => levelEnvelopes(cutPre(q.seg, s.chs), SR).env); }
+function viewBalance(g, R, rv, now) {
+  const st = q.seg.stems, tgt = q.versions.A.viz.stem, envs = stemEnvs(), f = playFrac();
+  const maxN = Math.max(3, Math.floor(R.w / 78)), order = st.map((s, i) => i).sort((a, b) => st[b].rms - st[a].rms);
+  const show = [tgt, ...order.filter(i => i !== tgt)].slice(0, maxN).sort((a, b) => a - b), cw = R.w / show.length;
+  const top = R.y + 6, bot = R.y + R.h - 22, yOf = db => top + (1 - (db + 30) / 42) * (bot - top); // +12 to -30 dB
+  show.forEach((i, j) => {
+    const cx = R.x + j * cw + cw / 2, isT = i === tgt;
+    rrect(g, R.x + j * cw + 4, R.y, cw - 8, R.h, 10); g.fillStyle = isT ? '#1d2430' : '#151a22'; g.fill();
+    if (isT) { g.strokeStyle = '#3a4354'; g.stroke(); }
+    // live level of this stem in what's playing
+    const vg = isT && Player.playing && Player.current !== 'D' ? q.versions[Player.current].viz.gains[i] * rv : 0;
+    const lv = f != null && Player.playing ? atFrac(envs[i], f) + vg + 14 : -60, mv = Viz.smooth('bm' + i, lv, 0.35);
+    const my = yOf(clamp(mv, -30, 12)); g.fillStyle = isT ? '#6ee0aa' : '#3ccf8e'; g.globalAlpha = 0.55; g.fillRect(cx + 10, my, 5, bot - my); g.globalAlpha = 1;
+    g.fillStyle = '#0a0d12'; g.fillRect(cx - 2, top, 4, bot - top);
+    vtext(g, '0', cx - 12, yOf(0) + 4, { size: 9.5, color: '#737d8e', align: 'right' }); g.fillStyle = '#3a4354'; g.fillRect(cx - 9, yOf(0), 18, 1);
+    const cap = (y, color, label) => { rrect(g, cx - 13, y - 7, 26, 14, 4); g.fillStyle = color; g.fill(); g.fillStyle = '#0006'; g.fillRect(cx - 9, y - 0.5, 18, 1); if (label) vtext(g, label, cx + 18, y + 4, { size: 11, color, w: 700 }); };
+    if (isT) verKeys().forEach(k => { const d = q.versions[k].viz.gains[i] * spring(rv); g.globalAlpha = isCur(k) ? 1 : 0.6; cap(yOf(d), COLORS[k], `${k} ${sgn(d)}`); g.globalAlpha = 1; });
+    else cap(yOf(0), '#5b6577');
+    let name = st[i].name; g.font = vfont(11.5, isT ? 700 : 550); while (name.length > 3 && g.measureText(name).width > cw - 14) name = name.slice(0, -2);
+    if (name !== st[i].name) name += '…';
+    vtext(g, name, cx, R.y + R.h - 7, { size: 11.5, color: isT ? '#edf0f5' : '#a2abba', align: 'center', w: isT ? 700 : 550 });
+  });
+}
+
+// ---- left/right: a balance gauge with a needle per version, and live L/R meters
+function viewLR(g, R, rv, now) {
+  const r = Math.min(R.h - 24, R.w * 0.28), cx = R.x + r + 20, cy = R.y + R.h - 8;
+  g.lineWidth = 10; g.lineCap = 'round'; g.strokeStyle = '#1d2430'; g.beginPath(); g.arc(cx, cy, r, Math.PI, 0); g.stroke(); g.lineCap = 'butt';
+  for (let p = -1; p <= 1; p += 0.25) { const a = -Math.PI / 2 + p * Math.PI / 2 * 0.9; g.strokeStyle = p === 0 ? '#6b7587' : '#2b3240'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx + Math.cos(a) * (r - 16), cy + Math.sin(a) * (r - 16)); g.lineTo(cx + Math.cos(a) * (r - 24), cy + Math.sin(a) * (r - 24)); g.stroke(); }
+  vtext(g, 'L', cx - r - 4, cy, { size: 13, color: '#a2abba', align: 'right', w: 700 }); vtext(g, 'R', cx + r + 4, cy, { size: 13, color: '#a2abba', w: 700 }); vtext(g, 'C', cx, cy - r - 10, { size: 12, color: '#a2abba', align: 'center', w: 700 });
+  verKeys().forEach(k => {
+    const b = q.versions[k].viz.bal, p = -Math.sign(b) * Math.sqrt(Math.min(1, Math.abs(b) / 12)), a = -Math.PI / 2 + p * spring(rv) * Math.PI / 2 * 0.9;
+    g.strokeStyle = COLORS[k]; g.lineWidth = isCur(k) ? 3.5 : 2; g.globalAlpha = isCur(k) ? 1 : 0.6;
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * (r - 30), cy + Math.sin(a) * (r - 30)); g.stroke();
+    vtext(g, k, cx + Math.cos(a) * (r - 44), cy + Math.sin(a) * (r - 44) + 5, { size: 13, color: COLORS[k], align: 'center', w: 800 }); g.globalAlpha = 1;
+  });
+  g.beginPath(); g.arc(cx, cy, 6, 0, 7); g.fillStyle = '#edf0f5'; g.fill();
+  // L / R meters of what's playing
+  const X = cx + r + 50, w = R.x + R.w - X, f = playFrac(), v = q.versions[Player.current] || q.versions.A, lo = -44, hi = -6;
+  vtext(g, Player.playing ? `Now playing ${Player.current === 'D' ? 'Dry' : Player.current}` : 'Play to see the meters move', X, R.y + 12, { size: 12, color: '#a2abba' });
+  [['L', v.envL], ['R', v.envR]].forEach(([s, e], j) => {
+    const y = R.y + 34 + j * 40, val = Viz.smooth('lr' + s, f != null && Player.playing ? atFrac(e, f) : lo, 0.3), ww = clamp((val - lo) / (hi - lo), 0, 1) * (w - 30);
+    vtext(g, s, X, y + 15, { size: 13, color: '#edf0f5', w: 700 });
+    rrect(g, X + 22, y, w - 30, 20, 6); g.fillStyle = '#161b23'; g.fill();
+    rrect(g, X + 22, y, Math.max(4, ww), 20, 6); g.fillStyle = COLORS[Player.current] || COLORS.A; g.globalAlpha = 0.85; g.fill(); g.globalAlpha = 1;
+  });
+  const lb = q.versions[q.correct].viz.bal;
+  vtext(g, `${q.correct} leans left: L ${sgn(lb / 2)} dB, R ${sgn(-lb / 2)} dB`, X, R.y + R.h - 6, { size: 13, color: COLORS[q.correct], w: 700 });
+}
+
+// ---- compression: gain reduction over the clip, drawn in from the left, and a GR meter
+function viewComp(g, R, rv, now) {
+  let maxGR = 3; for (const k of verKeys()) { const gr = q.versions[k].gr; if (gr) for (const v of gr) maxGR = Math.max(maxGR, v); }
+  maxGR = Math.ceil(maxGR * 1.1);
+  const P = { x: R.x + 30, y: R.y + 4, w: R.w - 100, h: R.h - 22 }, yOf = d => P.y + d / maxGR * P.h, f = playFrac();
+  // the dry clip faintly behind, so you can see which hits pull the gain down
+  const ov = q.overview; g.fillStyle = '#ffffff0d'; for (let i = 0; i < ov.length; i++) { const h = ov[i] * P.h * 0.45; g.fillRect(P.x + i / ov.length * P.w, P.y + P.h / 2 - h, P.w / ov.length, h * 2); }
+  const stepDb = maxGR > 18 ? 6 : 3; g.strokeStyle = '#1f2632'; g.lineWidth = 1;
+  for (let d = 0; d <= maxGR; d += stepDb) { const y = yOf(d); g.beginPath(); g.moveTo(P.x, y); g.lineTo(P.x + P.w, y); g.stroke(); vtext(g, '−' + d, P.x - 6, y + 4, { size: 10.5, color: '#737d8e', align: 'right' }); }
+  for (const k of verKeys()) {
+    const gr = q.versions[k].gr; if (!gr) continue;
+    const n = Math.max(2, Math.floor(gr.length * rv));
+    g.beginPath(); g.moveTo(P.x, P.y);
+    for (let i = 0; i < n; i++) g.lineTo(P.x + i / gr.length * P.w, yOf(gr[i]));
+    g.lineTo(P.x + (n - 1) / gr.length * P.w, P.y); g.closePath();
+    g.fillStyle = COLORS[k] + (isCur(k) ? '30' : '14'); g.fill();
+    g.beginPath(); for (let i = 0; i < n; i++) { const x = P.x + i / gr.length * P.w, y = yOf(gr[i]); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.strokeStyle = COLORS[k]; g.lineWidth = Player.playing && Player.current === k ? 2.6 : 1.4; g.globalAlpha = isCur(k) ? 1 : 0.55; g.stroke(); g.globalAlpha = 1;
+  }
+  if (f != null) { g.strokeStyle = '#ffffff66'; g.beginPath(); g.moveTo(P.x + f * P.w, P.y); g.lineTo(P.x + f * P.w, P.y + P.h); g.stroke(); }
+  vtext(g, 'Gain reduction (dB)', P.x, R.y + R.h - 2, { size: 11.5, color: '#737d8e' });
+  // meter
+  const v = q.versions[Player.current], gr = v && v.gr, val = Viz.smooth('gr', gr && f != null ? atFrac(gr, f) : 0, 0.4), mx = R.x + R.w - 50;
+  rrect(g, mx, P.y, 26, P.h, 6); g.fillStyle = '#161b23'; g.fill();
+  rrect(g, mx, P.y, 26, Math.max(2, val / maxGR * P.h), 6); g.fillStyle = COLORS[Player.current] || COLORS.A; g.fill();
+  vtext(g, gr ? val.toFixed(1) : '—', mx + 13, R.y + R.h - 2, { size: 12, color: '#edf0f5', align: 'center', w: 700 });
+}
+
+// ---- EQ: response curves over a live spectrum
+function viewEQ(g, R, rv, now) {
+  const P = { x: R.x + 34, y: R.y + 4, w: R.w - 40, h: R.h - 22 };
+  const fl = verKeys().flatMap(k => q.versions[k].viz.filters || []), hp = fl.some(x => x.type === 'hp');
+  const m = Math.max(6, ...fl.filter(x => x.type === 'peak').map(x => Math.abs(x.gain))) + 3, lo = hp ? -36 : -m, hi = hp ? 6 : m;
+  const yOf = d => P.y + (hi - clamp(d, lo, hi)) / (hi - lo) * P.h;
+  drawFreqGrid(g, P, lo, hi, yOf);
+  drawLiveSpectrum(g, P, COLORS[Player.current] || COLORS.A);
+  q.resp ||= Object.fromEntries(verKeys().map(k => [k, Array.from({ length: 241 }, (_, i) => filterResponseDb(q.versions[k].viz.filters || [], 20 * Math.pow(1000, i / 240), SR))]));
+  verKeys().forEach(k => {
+    const r = q.resp[k], n = Math.max(2, Math.floor(r.length * rv));
+    g.beginPath(); for (let i = 0; i < n; i++) { const x = P.x + i / 240 * P.w, y = yOf(r[i] * spring(rv)); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.strokeStyle = COLORS[k]; g.lineWidth = isCur(k) && Player.playing ? 3 : 2; g.globalAlpha = isCur(k) ? 1 : 0.55; g.stroke(); g.globalAlpha = 1;
+    for (const x of q.versions[k].viz.filters || []) {
+      const px = fx(x.f, P), py = yOf(x.type === 'peak' ? x.gain * spring(rv) : -3);
+      g.beginPath(); g.arc(px, py, 5.5, 0, 7); g.fillStyle = COLORS[k]; g.fill(); g.strokeStyle = VBG; g.lineWidth = 2; g.stroke();
+      vtext(g, `${k} · ${fmtHz(x.f)}${x.type === 'peak' ? ' ' + sgn(x.gain) + ' dB' : ''}`, px, py + (x.type === 'peak' && x.gain < 0 ? 22 : -12), { size: 12, color: COLORS[k], align: 'center', w: 700 });
+    }
+  });
+  if (!(q.versions.A.viz.filters || []).length || !(q.versions.B.viz.filters || []).length) vtext(g, 'Flat line = no EQ', P.x + 6, yOf(0) - 6, { size: 11, color: '#737d8e' });
+}
+
+// ---- reverb: each version's decay, and rings for the space you're hearing
+function viewReverb(g, R, rv, now) {
+  const rs = R.h, rcx = R.x + rs / 2, rcy = R.y + rs / 2, cur = q.versions[Player.current], rt = cur && cur.viz.rt;
+  rrect(g, R.x, R.y, rs, rs, 12); g.fillStyle = '#121720'; g.fill();
+  g.save(); rrect(g, R.x, R.y, rs, rs, 12); g.clip();
+  if (Player.playing && rt) {
+    for (let j = 0; j < 6; j++) { const ph = ((now / 1000) / Math.max(0.6, rt) + j / 6) % 1; g.beginPath(); g.arc(rcx, rcy, 8 + ph * rs * 0.62, 0, 7); g.strokeStyle = COLORS[Player.current]; g.globalAlpha = Math.pow(1 - ph, 2) * 0.8; g.lineWidth = 2; g.stroke(); }
+    g.globalAlpha = 1;
+  }
+  g.restore();
+  g.beginPath(); g.arc(rcx, rcy, 7, 0, 7); g.fillStyle = Player.playing ? COLORS[Player.current] || '#b4bccb' : '#5b6577'; g.fill();
+  vtext(g, !Player.playing ? 'Play to hear the space' : rt ? `RT60 ${fmtNum(rt)} s` : 'Dry: no reverb', rcx, R.y + rs - 10, { size: 11.5, color: '#a2abba', align: 'center' });
+  const P = { x: R.x + rs + 50, y: R.y + 4, w: R.w - rs - 56, h: R.h - 22 };
+  const T = Math.max(1, ...verKeys().map(k => (q.versions[k].viz.rt || 0) * 1.25)), yOf = d => P.y + clamp(-d / 66, 0, 1) * P.h, xOf = t => P.x + t / T * P.w;
+  g.strokeStyle = '#1f2632'; g.lineWidth = 1;
+  for (let d = 0; d >= -60; d -= 20) { g.beginPath(); g.moveTo(P.x, yOf(d)); g.lineTo(P.x + P.w, yOf(d)); g.stroke(); vtext(g, d, P.x - 6, yOf(d) + 4, { size: 10.5, color: '#737d8e', align: 'right' }); }
+  for (let t = 0; t <= T; t += T > 4 ? 1 : 0.5) vtext(g, t + ' s', xOf(t), P.y + P.h + 13, { size: 10.5, color: '#737d8e', align: 'center' });
+  verKeys().forEach(k => {
+    const v = q.versions[k].viz;
+    if (!v.irEnv) { vtext(g, `${k}: dry, no tail`, P.x + P.w, P.y + 14 + (k === 'B' ? 16 : 0), { size: 12, color: COLORS[k], align: 'right', w: 700 }); return; }
+    const n = Math.min(v.irEnv.length, Math.floor(T / 0.01 * rv));
+    g.beginPath(); g.moveTo(P.x, P.y + P.h);
+    for (let i = 0; i < n; i++) g.lineTo(xOf(i * 0.01), yOf(v.irEnv[i]));
+    g.lineTo(xOf((n - 1) * 0.01), P.y + P.h); g.closePath(); g.fillStyle = COLORS[k] + (isCur(k) ? '2a' : '12'); g.fill();
+    g.beginPath(); for (let i = 0; i < n; i++) { const x = xOf(i * 0.01), y = yOf(v.irEnv[i]); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.strokeStyle = COLORS[k]; g.lineWidth = 1.6; g.globalAlpha = isCur(k) ? 1 : 0.55; g.stroke(); g.globalAlpha = 1;
+    const x = xOf(v.rt * rv); g.setLineDash([4, 4]); g.strokeStyle = COLORS[k]; g.beginPath(); g.moveTo(x, P.y); g.lineTo(x, P.y + P.h); g.stroke(); g.setLineDash([]);
+    const right = x > P.x + P.w - 170;
+    vtext(g, `${k} RT60 ${fmtNum(v.rt)} s · ${fmtNum(v.wet)}%`, x + (right ? -6 : 5), P.y + 12 + (k === 'B' ? 16 : 0), { size: 12, color: COLORS[k], w: 700, align: right ? 'right' : 'left' });
+  });
+}
+
+// ---- pan: the stage from above, and a live vectorscope
+function viewPan(g, R, rv, now) {
+  const s = R.h, W = R.w - s - 20, cx = R.x + W / 2, cy = R.y + R.h - 6, r = Math.min(W / 2 - 30, R.h - 16);
+  g.strokeStyle = '#1f2632'; g.lineWidth = 1;
+  for (const k of [0.45, 0.75, 1]) { g.beginPath(); g.arc(cx, cy, r * k, Math.PI, 0); g.stroke(); }
+  for (let p = -1; p <= 1; p += 0.5) { const a = -Math.PI / 2 + p * Math.PI * 0.42; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); g.stroke(); }
+  vtext(g, 'L', cx - r - 4, cy, { size: 13, color: '#a2abba', align: 'right', w: 700 }); vtext(g, 'R', cx + r + 4, cy, { size: 13, color: '#a2abba', w: 700 });
+  g.beginPath(); g.arc(cx, cy, 9, Math.PI, 0); g.fillStyle = '#3a4354'; g.fill();
+  const st = q.seg.stems, tgt = q.versions.A.viz.stem, pos = (p, k) => { const a = -Math.PI / 2 + p * Math.PI * 0.42; return [cx + Math.cos(a) * r * k, cy + Math.sin(a) * r * k]; };
+  const others = st.map((x, i) => i).filter(i => i !== tgt);
+  others.forEach((i, j) => {
+    const x = st[i], [px, py] = pos(x.pan || 0, 0.3 + 0.45 * (others.length > 1 ? j / (others.length - 1) : 0.5));
+    g.beginPath(); g.arc(px, py, 4, 0, 7); g.fillStyle = '#5b6577'; g.fill();
+    if (st.length <= 10) vtext(g, x.name.slice(0, 14), px, py - 8, { size: 10.5, color: '#737d8e', align: 'center' });
+  });
+  const p0 = st[tgt].pan || 0;
+  verKeys().forEach(k => {
+    const p = p0 + (q.versions[k].viz.pans[tgt] - p0) * spring(rv), [px, py] = pos(p, 0.95);
+    g.save(); g.shadowColor = COLORS[k]; g.shadowBlur = isCur(k) && Player.playing ? 16 : 0;
+    g.beginPath(); g.arc(px, py, 9, 0, 7); g.fillStyle = COLORS[k]; g.globalAlpha = isCur(k) ? 1 : 0.6; g.fill(); g.restore();
+    vtext(g, k, px, py + 4.5, { size: 11, color: '#0b0e13', align: 'center', w: 800 });
+    vtext(g, panName(q.versions[k].viz.pans[tgt]), px, py - 15, { size: 11.5, color: COLORS[k], align: 'center', w: 700 });
+  });
+  vtext(g, 'Moving: ' + st[tgt].name, R.x, R.y + 12, { size: 13, color: '#edf0f5', w: 700 });
+  drawScope(g, R.x + R.w - s, R.y, s, COLORS[Player.current] || COLORS.A);
+}
+
+// ---- width: vectorscope and side-level bars
+function viewWidth(g, R, rv, now) {
+  const s = R.h; drawScope(g, R.x, R.y, s, COLORS[Player.current] || COLORS.A);
+  const X = R.x + s + 30, w = R.x + R.w - X;
+  vtext(g, 'Stereo spread (side level against mid)', X, R.y + 12, { size: 12, color: '#a2abba' });
+  verKeys().forEach((k, j) => {
+    const v = q.versions[k].viz, top = Math.max(q.versions.A.viz.sm, q.versions.B.viz.sm), y = R.y + 40 + j * 54;
+    const k01 = clamp(dbToLin(v.sm - top), 0.04, 1) * spring(rv), cx = X + 30 + (w - 150) / 2, hw = ((w - 150) / 2 - 6) * k01; // relative: the wider one fills the row
+    g.beginPath(); g.ellipse(cx, y + 10, Math.max(4, hw), 14, 0, 0, 7); g.fillStyle = COLORS[k] + (isCur(k) ? '40' : '1c'); g.fill(); g.strokeStyle = COLORS[k]; g.lineWidth = isCur(k) ? 2 : 1; g.stroke();
+    vtext(g, k, X, y + 15, { size: 14, color: COLORS[k], w: 800 });
+    vtext(g, `side ${sgn(v.sideDb)} dB`, X + w, y + 15, { size: 12, color: COLORS[k], align: 'right', w: 700 });
+    vtext(g, `side/mid ${v.sm.toFixed(1)} dB`, X + w, y + 30, { size: 10.5, color: '#737d8e', align: 'right' });
+  });
+}
+
+// ---- saturation: the transfer curve and a live spectrum
+function viewSat(g, R, rv, now) {
+  const s = R.h, X0 = R.x, Y0 = R.y;
+  rrect(g, X0, Y0, s, s, 10); g.fillStyle = '#121720'; g.fill();
+  g.strokeStyle = '#1f2632'; g.beginPath(); g.moveTo(X0 + s / 2, Y0 + 6); g.lineTo(X0 + s / 2, Y0 + s - 6); g.moveTo(X0 + 6, Y0 + s / 2); g.lineTo(X0 + s - 6, Y0 + s / 2); g.stroke();
+  verKeys().forEach(k => {
+    const d = q.versions[k].viz.drive, n = Math.floor(120 * rv);
+    g.beginPath();
+    for (let i = 0; i <= n; i++) { const x = -1 + 2 * i / 120, y = d == null ? x : satCurve(x, d); const px = X0 + s / 2 + x * (s / 2 - 10), py = Y0 + s / 2 - y * (s / 2 - 10); i ? g.lineTo(px, py) : g.moveTo(px, py); }
+    g.strokeStyle = COLORS[k]; g.lineWidth = isCur(k) ? 2.6 : 1.6; g.globalAlpha = isCur(k) ? 1 : 0.55; g.stroke(); g.globalAlpha = 1;
+  });
+  vtext(g, 'in → out', X0 + s - 8, Y0 + s - 8, { size: 10.5, color: '#737d8e', align: 'right' });
+  const P = { x: X0 + s + 40, y: R.y + 4, w: R.w - s - 46, h: R.h - 22 };
+  drawFreqGrid(g, P, 0, 0, null);
+  drawLiveSpectrum(g, P, COLORS[Player.current] || COLORS.A, 0.45);
+  if (!Player.playing) vtext(g, 'Play A and B to compare the spectrum: saturation adds harmonics above each note', P.x + P.w / 2, P.y + P.h / 2, { size: 12, color: '#737d8e', align: 'center' });
+  const sat = q.correct;
+  vtext(g, `${sat}: drive ${sgn(q.versions[sat].viz.drive)} dB`, P.x + P.w, P.y + 12, { size: 13, color: COLORS[sat], align: 'right', w: 700 });
+}
+
+const VIEWS = { level: viewLevel, balance: viewBalance, lr: viewLR, comp: viewComp, eq: viewEQ, reverb: viewReverb, pan: viewPan, width: viewWidth, sat: viewSat };
+function drawViz(now) {
+  Viz.fit();
+  const g = Viz.g, W = Viz.W, H = Viz.H;
+  g.clearRect(0, 0, W, H);
+  if (!q || state === 'idle' || state === 'preparing') drawIdle(g, W, H, now);
+  else {
+    const rv = state === 'question' ? 0 : easeOut(clamp((now - (q.revealAt || 0)) / 700, 0, 1));
+    const strip = 46, wh = H - (H - strip) * rv;
+    drawWave(g, { x: 12, y: H - wh, w: W - 24, h: wh }, rv, now);
+    if (rv > 0) {
+      g.save(); g.globalAlpha = rv;
+      const R = { x: 18, y: 16 + (1 - rv) * 14, w: W - 36, h: H - strip - 34 };
+      try { VIEWS[q.skill.viz](g, R, rv, now); } catch (e) { console.error(e); }
+      g.restore();
+      g.fillStyle = '#2b3240'; g.fillRect(12, H - strip - 4, W - 24, 1);
+    }
+  }
+  requestAnimationFrame(drawViz);
 }
 
 /* =====================================================================
@@ -1254,17 +2327,18 @@ function drawMeter() {
 function normPos(s, v) { return s.scale === 'log' ? Math.log(v / s.min) / Math.log(s.max / s.min) : (v - s.min) / (s.max - s.min); }
 function sparkline(s, runs) {
   const W = 300, H = 70;
-  if (runs.length < 1) return `<svg width="${W}" height="${H}"><text x="0" y="40" fill="#6b7383" font-size="13">No runs yet</text></svg>`;
+  if (runs.length < 1) return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="8" fill="none" stroke="#2b3240" stroke-dasharray="4 4"/><text x="${W / 2}" y="${H / 2 + 4}" text-anchor="middle" fill="#8a93a3" font-size="13">No runs yet</text></svg>`;
   const vals = runs.map(r => r.threshold), tr = v => s.scale === 'log' ? Math.log(v) : v;
   let lo = Math.min(...vals.map(tr)), hi = Math.max(...vals.map(tr)); if (hi - lo < 1e-6) { lo -= 0.5; hi += 0.5; }
   const pts = vals.map((v, i) => [runs.length === 1 ? W / 2 : 8 + i / (runs.length - 1) * (W - 16), 8 + (1 - (tr(v) - lo) / (hi - lo)) * (H - 16)]);
-  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><polyline fill="none" stroke="#7cb2ff" stroke-width="2" points="${pts.map(p => p.join(',')).join(' ')}"/>${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#7cb2ff"><title>${new Date(runs[i].date).toLocaleDateString()}: ${fmtNum(vals[i])} ${s.unit}</title></circle>`).join('')}</svg>`;
+  const area = pts.length > 1 ? `<path d="M${pts[0][0]},${H} L${pts.map(p => p.join(',')).join(' L')} L${pts[pts.length - 1][0]},${H} Z" fill="url(#spk)"/>` : '';
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="spk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ea8ff" stop-opacity=".28"/><stop offset="1" stop-color="#6ea8ff" stop-opacity="0"/></linearGradient></defs>${area}<polyline fill="none" stroke="#6ea8ff" stroke-width="2.2" stroke-linejoin="round" points="${pts.map(p => p.join(',')).join(' ')}"/>${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#0e1015" stroke="#6ea8ff" stroke-width="2"><title>${new Date(runs[i].date).toLocaleDateString()}: ${fmtNum(vals[i])} ${s.unit}</title></circle>`).join('')}</svg>`;
 }
 function renderProgress() {
   $('progProfile').textContent = store.settings.profile === 'monitors' ? 'Monitors' : 'Headphones';
   const measured = SKILLS.filter(s => skState(s.id).runs.length);
   const weakest = measured.length > 1 ? measured.reduce((a, b) => normPos(a, latestThreshold(a.id)) >= normPos(b, latestThreshold(b.id)) ? a : b) : null;
-  $('progCards').innerHTML = SKILLS.map((s, i) => {
+  $('progCards').innerHTML = STAGES.map(stg => `<div class="progstage" style="grid-column:1/-1"><span class="dot" style="background:${stg.color}"></span><h3>${stg.name}</h3><span class="muted small">${stg.blurb}</span></div>` + stg.skills.map((s, i) => {
     const st = skState(s.id), last = latestThreshold(s.id), best = bestThreshold(s.id);
     const pct = last != null ? Math.round(100 * (1 - clamp(normPos(s, last), 0, 1))) : 0;
     return `<div class="card skillcard ${s === weakest ? 'focus' : ''}">
@@ -1275,7 +2349,7 @@ function renderProgress() {
       <div class="small muted">Best ${best != null ? fmtNum(best) + ' ' + s.unit : '—'} · ${st.runs.length} runs · ${st.total} questions · ${st.total ? Math.round(100 * st.correct / st.total) : 0}% right</div>
       <div style="margin-top:8px">${sparkline(s, st.runs)}</div>
     </div>`;
-  }).join('');
+  }).join('')).join('');
 }
 
 /* =====================================================================
@@ -1458,7 +2532,7 @@ async function runImport() {
    Wiring
    ===================================================================== */
 /* Ear training vs. Live board. The board trainer lives in board/*.js and board/board.css and is only fetched when opened. */
-const BOARD_VERSION = '1';
+const BOARD_VERSION = '2';
 let boardLoad = null;
 function loadBoardTrainer() {
   if (boardLoad) return boardLoad;
@@ -1472,7 +2546,7 @@ function setMode(mode) {
   const board = mode === 'board';
   document.body.classList.toggle('mode-board', board);
   document.querySelectorAll('.modesw button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
-  document.title = board ? 'Live Board Trainer' : 'Ear Trainer: Compression';
+  document.title = board ? 'Live Board Trainer' : 'Ear Trainer';
   try { localStorage.setItem('et.mode', mode); } catch (e) {}
   if (board) {
     if (Player.playing) Player.stop();
@@ -1504,7 +2578,7 @@ $('profileSel').value = store.settings.profile;
 $('profileSel').onchange = (e) => {
   store.settings.profile = e.target.value; save();
   Player.stop(); q = null; state = 'idle';
-  if (!isUnlocked(SKILLS.indexOf(curSkill))) curSkill = SKILLS[0];
+  if (!isUnlocked(curSkill)) curSkill = SKILLS[0];
   $('feedback').hidden = true; $('runDone').hidden = true;
   renderLadder(); renderTrainer(); renderProgress();
   if (!store.calibrated[store.settings.profile]) openCalib();
@@ -1604,13 +2678,13 @@ async function boot() {
   catch (e) { console.warn('IndexedDB unavailable, own files will not be saved', e); $('libStatus').textContent = 'This browser blocked local storage for files, so your own files cannot be saved here.'; }
   await cloudInit();
   renderSourceSel(); renderLadder(); renderTrainer(); renderToday();
-  requestAnimationFrame(drawMeter);
+  Viz.init(); requestAnimationFrame(drawViz);
   try { if (localStorage.getItem('et.mode') === 'board') setMode('board'); } catch (e) {}
   window.__ready = true;
 }
 boot();
 // Exposed for testing in the console
-window.ET = { cloud, userMeta: () => userMeta, guessType, zipEntries, parseWav, SKILLS, renderComp, renderDry, finalize, lufs, grStats, pickSegment, stepRun, newRun, runThreshold, Player, store: () => store, state: () => state, q: () => q, answer, startQuestion };
+window.ET = { idb, setSkill: id => { curSkill = SKILL[id]; renderLadder(); renderTrainer(); }, STAGES, SKILL, pickStems, cloud, userMeta: () => userMeta, guessType, zipEntries, parseWav, SKILLS, renderComp, renderDry, finalize, lufs, grStats, pickSegment, stepRun, newRun, runThreshold, Player, store: () => store, state: () => state, q: () => q, answer, startQuestion };
 </script>
 </body>
 </html>

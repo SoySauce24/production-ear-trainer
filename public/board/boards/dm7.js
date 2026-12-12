@@ -30,25 +30,29 @@ function bankEnts(bank, show) {
 
 // ON key: lit = live. The model stores "mute", so the key is drawn inverted.
 const onKey = (ctl, muted) => K.tog(ctl, muted, 'ON', { inv: true, cls: 'on' });
+const DM_BLANK_KEYS = K.deco('SEL', 'selk') + K.deco('CUE', 'pfl') + K.deco('ON', 'on');
 
-function strip(e, nav, mix) {
-  if (!e) return K.blank();
-  const views = ['strip:' + e.id]; const isSel = nav.sel === e.id;
+// DM7 strip, top to bottom: the channel name sits on the bottom row of the touchscreen, then the channel encoder
+// (its ring shows the channel colour), SEL, CUE, ON, the fader and the strip number.
+function strip(e, nav, mix, foot) {
+  if (!e) return K.blank('', { top: K.enc(), foot, keys: DM_BLANK_KEYS });
+  const views = ['strip:' + e.id]; const isSel = nav.sel === e.id; const color = LB.colorOf(e);
+  const top = K.enc(color);
   if (e.kind === 'ch') {
     const c = mix.ch[e.id], sof = nav.sof;
-    return K.strip({ num: 'CH' + e.n, name: e.name, tag: sof ? 'MIX' + sof.slice(2) : '', cls: (sof ? 'sof' : '') + (isSel ? ' selected' : ''), views,
-      keys: K.key('sel:' + e.id, 'SEL', isSel) + K.tog('cue:' + e.id, c.cue, 'CUE', { cls: 'pfl' }) + onKey('mute:' + e.id, c.mute),
+    return K.strip({ num: 'CH' + e.n, name: e.name, tag: sof ? 'MIX' + sof.slice(2) : '', cls: (sof ? 'sof' : '') + (isSel ? ' selected' : ''), views, color, top, foot,
+      keys: K.key('sel:' + e.id, 'SEL', isSel, 'selk') + K.tog('cue:' + e.id, c.cue, 'CUE', { cls: 'pfl' }) + onKey('mute:' + e.id, c.mute),
       ctl: sof ? `send:${e.id}:${sof}` : 'fader:' + e.id, v: sof ? c.sends[sof].lvl : c.fader, lab: e.name });
   }
   if (e.kind === 'mx') {
     const x = mix.mx[e.id];
-    return K.strip({ num: 'MIX' + e.n, name: e.name, cls: 'out' + (isSel ? ' selected' : ''), views,
-      keys: K.key('sel:' + e.id, 'SEL', isSel) + K.tog('cue:' + e.id, x.cue, 'CUE', { cls: 'pfl' }) + onKey('mute:' + e.id, x.mute),
+    return K.strip({ num: 'MIX' + e.n, name: e.name, cls: 'out' + (isSel ? ' selected' : ''), views, color, top, foot,
+      keys: K.key('sel:' + e.id, 'SEL', isSel, 'selk') + K.tog('cue:' + e.id, x.cue, 'CUE', { cls: 'pfl' }) + onKey('mute:' + e.id, x.mute),
       ctl: 'fader:' + e.id, v: x.fader, lab: e.name });
   }
   const d = mix.dca[e.id];
-  return K.strip({ num: 'DCA' + e.n, name: e.name, cls: 'dca', views,
-    keys: K.deco('SEL') + K.deco('CUE') + onKey('mute:' + e.id, d.mute),
+  return K.strip({ num: 'DCA' + e.n, name: e.name, cls: 'dca', views, color, top, foot,
+    keys: K.deco('SEL', 'selk') + K.deco('CUE', 'pfl') + onKey('mute:' + e.id, d.mute),
     ctl: 'fader:' + e.id, v: d.fader, lab: e.name });
 }
 
@@ -62,7 +66,9 @@ function miniOverview(bank, nav, mix, show) {
   return `<div class="lb-ovw">${ents.map((e) => {
     if (!e) return '<div class="lb-ovw-ch empty"></div>';
     const muted = e.kind === 'ch' ? mix.ch[e.id].mute : e.kind === 'mx' ? mix.mx[e.id].mute : mix.dca[e.id].mute;
-    const inner = `<b>${e.kind === 'ch' ? 'CH' : e.kind === 'mx' ? 'MIX' : 'DCA'}${e.n}</b><span>${esc(e.name)}</span><i class="${muted ? 'off' : ''}"></i>`;
+    const lvl = e.kind === 'ch' ? (nav.sof ? mix.ch[e.id].sends[nav.sof].lvl : mix.ch[e.id].fader) : e.kind === 'mx' ? mix.mx[e.id].fader : mix.dca[e.id].fader;
+    const pos = Math.round(100 * (Math.max(-60, Math.min(10, lvl)) + 60) / 70);
+    const inner = `<b>${e.kind === 'ch' ? 'CH' : e.kind === 'mx' ? 'MIX' : 'DCA'}${e.n}</b><span>${esc(e.name)}</span><i class="${muted ? 'off' : ''}"></i><u style="--v:${pos}%;--c:${LB.colorOf(e)}"></u>`;
     return e.kind === 'dca' ? `<div class="lb-ovw-ch">${inner}</div>` : `<button class="lb-ovw-ch${nav.sel === e.id ? ' lit' : ''}" data-act="sel:${e.id}">${inner}</button>`;
   }).join('')}</div>`;
 }
@@ -108,30 +114,42 @@ function mainScreen(nav, mix, show) {
   const sofBar = nav.sof ? `<div class="lb-sofbar"><span class="lb-sub">SENDS ON FADER</span>${show.mixes.map((x) => K.key('sofmix:' + x.id, `MIX${x.n}<small>${esc(x.name)}</small>`, nav.sof === x.id, 'mixkey')).join('')}</div>` : '';
   const menu = nav.menu ? `<div class="lb-menubar">${MENU.map(([id, l]) => K.key('scr:' + id, l, nav.screen === id)).join('')}</div>` : '';
   const head = `<div class="lb-scr-head"><span>${SCREEN_NAMES[nav.screen]}</span>${K.key('menu', '≡', nav.menu, 'menu', 'Menu')}</div>`;
-  return `<div class="lb-screen">${head}${menu}${sofBar}<div class="lb-scr-body">${nav.pop === 'C' ? bankPopup('C', nav) : body}</div></div>`;
+  return `<div class="lb-screen dm-scr">${head}${menu}${sofBar}<div class="lb-scr-body">${nav.pop === 'C' ? bankPopup('C', nav) : body}</div></div>`;
 }
 
+// The surface follows the real DM7: Bay L and Bay C, each 12 strips under a 12.1" touchscreen the same width as the bay,
+// a key column after each screen ([HOME], [FADER BANK], [SENDS ON FADER], [ENCODER MODE]) with TOUCH AND TURN,
+// SHIFT and the USER DEFINED KEYS under it, and the main section (strips A to D) under the 7" utility screen.
+// Sizes are set in strip widths (--p) so the parts keep the real desk's ratios.
 function render(nav, mix, show) {
   const sel = nav.sel && LB.ent(show, nav.sel); const sc = sel && sel.kind === 'ch' ? mix.ch[sel.id] : null;
-  const bay = (id, bank) => `<div class="lb-bayblk"><div class="lb-strips">${bankEnts(bank, show).map((e) => strip(e, nav, mix)).join('')}</div><div class="lb-baykeys">${K.key('fb:' + id, 'FADER BANK', nav.pop === id)}<span class="lb-sub">Bay ${id} · ${BANKS.find((b) => b.id === bank).label}</span></div></div>`;
-  const screenL = `<div class="lb-screen small"><div class="lb-scr-head"><span>Bay L</span><span class="muted">${BANKS.find((b) => b.id === nav.bankL).label}</span></div><div class="lb-scr-body">${nav.pop === 'L' ? bankPopup('L', nav) : miniOverview(nav.bankL, nav, mix, show)}</div></div>`;
+  const bankLabel = (id) => BANKS.find((b) => b.id === id).label;
+  const bay = (bank) => `<div class="lb-strips dm-bay">${bankEnts(bank, show).map((e, i) => strip(e, nav, mix, i + 1)).join('')}</div>`;
+  const screenL = `<div class="lb-screen dm-scr"><div class="lb-scr-head"><span>OVERVIEW · Bay L</span><span class="muted">${bankLabel(nav.bankL)}</span></div><div class="lb-scr-body">${nav.pop === 'L' ? bankPopup('L', nav) : miniOverview(nav.bankL, nav, mix, show)}</div></div>`;
+  const keyCol = (id) => `<div class="dm-keycol">${id === 'C' ? K.key('home', 'HOME', false) : K.deco('HOME')}
+    ${K.key('fb:' + id, 'FADER BANK', nav.pop === id, '', 'Bay ' + id + ' fader bank: ' + bankLabel(id === 'L' ? nav.bankL : nav.bankC))}
+    ${id === 'C' ? K.key('sof', 'SENDS ON FADER', !!nav.sof) : K.deco('SENDS ON FADER')}${K.deco('ENCODER MODE')}</div>`;
+  const userKeys = (a, b) => `<div class="dm-ukeys"><span class="lb-sub">User defined keys</span>${K.deco('BANK', 'tiny')}${[[a, a + 1], [a + 2, a + 3], [a + 4, a + 5]].map(([x, y]) => `<div class="dm-ulcd"><span>${x}</span><span>${y}</span></div><div class="lb-row">${K.deco('' + x, 'tiny')}${K.deco('' + y, 'tiny')}</div>`).join('')}</div>`;
+  const lowColL = `<div class="dm-lowcol">${K.enc(null, 'TOUCH AND TURN')}<span class="lb-sub">Touch and turn</span>${K.deco('SHIFT', 'tiny')}${userKeys(1, 6)}</div>`;
+  const lowColC = `<div class="dm-lowcol">${sel ? K.view('sel:' + sel.id) : ''}<div class="lb-lcd" title="Selected channel">${sel ? esc(LB.label(B, show, sel.id)) : '—'}</div>${sc
+    ? K.knob('gain:' + sel.id, sc.gain, { min: 0, max: 60, step: 1, fmt: 'gain', lab: 'GAIN' })
+    : K.deco('GAIN', 'knobdeco')}<span class="lb-sub">Touch and turn</span>${K.deco('SHIFT', 'tiny')}${userKeys(7, 12)}</div>`;
   let mainStrips = '';
   if (nav.sof) {
     const x = LB.ent(show, nav.sof), s = mix.mx[x.id];
-    mainStrips += K.strip({ num: 'A', name: 'MIX' + x.n + ' ' + x.name, tag: 'SOF master', cls: 'master sofm', views: ['strip:' + x.id],
-      keys: K.key('sel:' + x.id, 'SEL', nav.sel === x.id) + K.tog('cue:' + x.id, s.cue, 'CUE', { cls: 'pfl' }) + onKey('mute:' + x.id, s.mute), ctl: 'fader:' + x.id, v: s.fader, lab: x.name + ' master' });
-  } else mainStrips += K.blank('master');
-  mainStrips += K.blank('master');
-  mainStrips += K.strip({ num: 'C', name: 'STEREO', cls: 'master', keys: K.key('sel:main', 'SEL', nav.sel === 'main') + K.deco('CUE') + onKey('mute:main', mix.main.mute), ctl: 'fader:main', v: mix.main.fader, lab: 'Stereo' });
-  mainStrips += K.blank('master');
-  const chsec = `<div class="lb-selsec">${sel ? K.view('sel:' + sel.id) : ''}<div class="lb-sub">CHANNEL STRIP</div><div class="lb-lcd">${sel ? esc(LB.label(B, show, sel.id)) : '—'}</div><div class="lb-row">${sc
-    ? K.knob('gain:' + sel.id, sc.gain, { min: 0, max: 60, step: 1, fmt: 'gain', lab: 'GAIN' })
-    : K.deco('GAIN', 'knobdeco')}${K.deco('TOUCH<br>AND TURN', 'knobdeco')}</div>
-    <div class="lb-row">${K.key('home', 'HOME', false)}${K.key('sof', 'SENDS ON FADER', !!nav.sof, 'wide')}</div>
-    <div class="lb-row">${K.deco('SHIFT')}${[1, 2, 3, 4].map((n) => K.deco('USER ' + n)).join('')}</div></div>`;
+    mainStrips += K.strip({ num: 'MIX' + x.n, name: x.name, tag: 'SOF master', cls: 'master sofm', views: ['strip:' + x.id], color: LB.COLORS.blue, top: K.enc(LB.COLORS.blue), foot: 'A',
+      keys: K.key('sel:' + x.id, 'SEL', nav.sel === x.id, 'selk') + K.tog('cue:' + x.id, s.cue, 'CUE', { cls: 'pfl' }) + onKey('mute:' + x.id, s.mute), ctl: 'fader:' + x.id, v: s.fader, lab: x.name + ' master' });
+  } else mainStrips += K.blank('master', { top: K.enc(), foot: 'A', keys: DM_BLANK_KEYS });
+  mainStrips += K.blank('master', { top: K.enc(), foot: 'B', keys: DM_BLANK_KEYS });
+  mainStrips += K.strip({ num: 'ST', name: 'STEREO', cls: 'master', color: LB.COLORS.white, top: K.enc(LB.COLORS.white), foot: 'C',
+    keys: K.key('sel:main', 'SEL', nav.sel === 'main', 'selk') + K.deco('CUE', 'pfl') + onKey('mute:main', mix.main.mute), ctl: 'fader:main', v: mix.main.fader, lab: 'Stereo' });
+  mainStrips += K.blank('master', { top: K.enc(), foot: 'D', keys: DM_BLANK_KEYS });
+  const util = `<div class="lb-screen dm-util"><div class="lb-scr-head"><span>${esc(show.name)}</span><span class="muted">UTILITY</span></div><div class="lb-scr-body">
+    <div class="lb-sub">User defined keys</div><div class="dm-utilgrid">${Array.from({ length: 12 }, (_, i) => `<span>${i + 1}</span>`).join('')}</div>
+    <div class="lb-sub">Main</div><div class="dm-utilmain"><span>A<br>${nav.sof ? 'MIX' + LB.ent(show, nav.sof).n : '—'}</span><span>B<br>—</span><span>C<br>ST</span><span>D<br>—</span></div></div></div>`;
   return `<div class="lb-console dm7">${nav.sof ? K.view('sof:' + nav.sof) : ''}
-  <div class="lb-top">${screenL}<div class="lb-scrwrap">${mainScreen(nav, mix, show)}</div>${chsec}</div>
-  <div class="lb-bay">${bay('L', nav.bankL)}${bay('C', nav.bankC)}<div class="lb-mainsec"><div class="lb-strips">${mainStrips}</div><span class="lb-sub">Main section</span></div></div></div>`;
+  <div class="dm-row dm-top"><div class="dm-w12">${screenL}</div>${keyCol('L')}<div class="dm-w12">${mainScreen(nav, mix, show)}</div>${keyCol('C')}<div class="dm-w4">${util}</div></div>
+  <div class="dm-row dm-bottom lb-bay"><div class="dm-w12">${bay(nav.bankL)}</div>${lowColL}<div class="dm-w12">${bay(nav.bankC)}</div>${lowColC}<div class="dm-w4"><div class="lb-strips dm-main">${mainStrips}</div></div></div></div>`;
 }
 
 function apply(nav, act, show) {
@@ -158,7 +176,7 @@ function apply(nav, act, show) {
 function say(act, show) {
   const p = act.split(':');
   switch (p[0]) {
-    case 'fb': return `Press [FADER BANK] under Bay ${p[1]}`;
+    case 'fb': return `Press [FADER BANK] beside the Bay ${p[1]} screen`;
     case 'bank': return `Tap ${BANKS.find((b) => b.id === p[2]).label} on the Bay ${p[1]} screen`;
     case 'sel': return p[1] === 'main' ? 'Press [SEL] on STEREO' : `Press [SEL] on ${LB.label(B, show, p[1])} (or tap it on the overview)`;
     case 'home': return 'Press [HOME] (switches between OVERVIEW and SELECTED CHANNEL VIEW)';
@@ -184,7 +202,7 @@ const B = {
     patch: 'Patching lives on the PATCH screen from the menu (≡).',
     dca: 'Open DCA/Mute from SELECTED CHANNEL VIEW to assign DCAs.',
     prepost: 'Each send in SELECTED CHANNEL VIEW has its own PRE switch.',
-    gain: 'A.GAIN is right in the HA section of SELECTED CHANNEL VIEW, and on the GAIN knob of the channel strip section.',
+    gain: 'A.GAIN is right in the HA section of SELECTED CHANNEL VIEW, and on the GAIN knob beside Bay C for the selected channel.',
     hpf: 'HPF sits in the EQ block of SELECTED CHANNEL VIEW.',
     phantom: '+48V is in the HA block of SELECTED CHANNEL VIEW.',
   },
