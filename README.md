@@ -1,13 +1,39 @@
 # Ear Trainer
 
-A browser app that trains you to hear compression: whether it's there, how much, attack, release, ratio, and which kind of compressor is working. Each drill adapts to you (2-down/1-up staircase) and records your threshold over time, separately for headphones and monitors.
+A browser app that trains you to hear what an audio engineer hears, in order: **levels first**, then **compression and EQ**, then **space, stereo and color**. Each drill adapts to you (2-down/1-up staircase) and records your threshold over time, separately for headphones and monitors.
 
-Every drill runs through a model of a real unit, so what you learn carries over to the plug-ins you'll use:
+## The training path
+
+| Stage | Drills | Opens when |
+|---|---|---|
+| 1 Levels | Louder or quieter (down to 0.1 dB), Balance in the mix (one stem up vs down), Left–right balance | Always |
+| 2 Compression | Compressed or not, How much, Attack, Release, Ratio buttons, FET or opto | All three Levels steps are measured |
+| 3 EQ | EQ'd or flat, Boost or cut, Which frequency (octaves apart), High-pass filter | All three Levels steps are measured |
+| 4 Space, stereo & color | Reverb or dry, Reverb length, Pan position, Stereo width, Saturation | The first two Compression steps and the first two EQ steps are measured |
+
+Inside a stage, each step unlocks when the one before it has a threshold. Settings > Unlock every step skips all of this. Progress from before the path existed still counts: a stage you've already practised stays open.
+
+Every version is loudness-matched (BS.1770, -20 LUFS) except in the level drills, which add their difference after matching. The mix drills (balance, pan, width) use a multitrack: any session in your library with three or more stems, or the built-in loop's four stems. Pan and width spread a session's mono stems across the stage first, the way a mix would.
+
+## The visualizer
+
+While you're answering, the canvas shows only the clip's waveform and where you are in it, so it can't give the answer away. Once you answer, it shrinks to a strip and the drill's own picture animates in:
+
+- Levels: A and B level meters with peak hold, and both versions' level over time.
+- Balance: a small mixer, with the moved fader's A and B positions and live stem meters.
+- Left–right: a balance gauge with a needle per version, and live L/R meters.
+- Compression: gain reduction over the clip, drawn over the waveform, and a GR meter for the version you're playing.
+- EQ: each version's response curve over a live spectrum.
+- Reverb: each version's decay with its RT60, and rings showing the space you're hearing.
+- Pan and width: the stage from above, side-level bars, and a live vectorscope.
+- Saturation: the saturator's curve and a live spectrum, to see the added harmonics.
+
+Every compression drill runs through a model of a real unit, so what you learn carries over to the plug-ins you'll use:
 
 - **FET 76-style**, modeled on the 1176 and plug-ins such as the BF-76: fixed threshold driven by Input, Attack 800 µs to 20 µs and Release 1.1 s to 50 ms (knobs 1 to 7, clockwise is faster), ratio buttons 4, 8, 12 and 20 with harder knees at higher ratios, all buttons in (lower threshold, folding-back curve, lagging attack, extra distortion), program-dependent release, and FET plus output-stage color.
 - **Opto 2A-style**, modeled on the LA-2A and plug-ins such as the BF-2A: feedback design with a soft, program-dependent ratio (about 3:1 in Compress, much firmer in Limit), about 10 ms attack, two-stage release (the first half in about 60 ms, the rest over 1 to 15 s depending on how long and hard it has been working), and gentle tube color.
 
-The ladder: 1 Compressed or not and 2 How much (pick FET, opto or both mixed), 3 Attack and 4 Release on the FET's knobs, 5 Ratio buttons from 4:1 vs all buttons down to 12:1 vs 20:1, and 6 FET or opto at the same gain reduction. `test/compressor.test.mjs` checks the models' ratios, times and fold-back.
+The compression stage: 1 Compressed or not and 2 How much (pick FET, opto or both mixed), 3 Attack and 4 Release on the FET's knobs, 5 Ratio buttons from 4:1 vs all buttons down to 12:1 vs 20:1, and 6 FET or opto at the same gain reduction. `test/compressor.test.mjs` checks the models' ratios, times and fold-back, and `test/processing.test.mjs` checks the EQ, pan, width, saturation, reverb and level processing.
 
 It runs as one Cloudflare Worker on the **free Workers plan, with no card needed**:
 
