@@ -1,6 +1,13 @@
 # Ear Trainer
 
-A browser app that trains you to hear compression: whether it's there, how much, attack, release, and ratio vs. limiting. Each drill adapts to you (2-down/1-up staircase) and records your threshold over time, separately for headphones and monitors.
+A browser app that trains you to hear compression: whether it's there, how much, attack, release, ratio, and which kind of compressor is working. Each drill adapts to you (2-down/1-up staircase) and records your threshold over time, separately for headphones and monitors.
+
+Every drill runs through a model of a real unit, so what you learn carries over to the plug-ins you'll use:
+
+- **FET 76-style**, modeled on the 1176 and plug-ins such as the BF-76: fixed threshold driven by Input, Attack 800 µs to 20 µs and Release 1.1 s to 50 ms (knobs 1 to 7, clockwise is faster), ratio buttons 4, 8, 12 and 20 with harder knees at higher ratios, all buttons in (lower threshold, folding-back curve, lagging attack, extra distortion), program-dependent release, and FET plus output-stage color.
+- **Opto 2A-style**, modeled on the LA-2A and plug-ins such as the BF-2A: feedback design with a soft, program-dependent ratio (about 3:1 in Compress, much firmer in Limit), about 10 ms attack, two-stage release (the first half in about 60 ms, the rest over 1 to 15 s depending on how long and hard it has been working), and gentle tube color.
+
+The ladder: 1 Compressed or not and 2 How much (pick FET, opto or both mixed), 3 Attack and 4 Release on the FET's knobs, 5 Ratio buttons from 4:1 vs all buttons down to 12:1 vs 20:1, and 6 FET or opto at the same gain reduction. `test/compressor.test.mjs` checks the models' ratios, times and fold-back.
 
 It runs as one Cloudflare Worker on the **free Workers plan, with no card needed**:
 
@@ -64,7 +71,7 @@ When the Access settings are filled in, the Worker uses Access instead of the pa
 ```sh
 npm install
 npm run dev     # wrangler dev at http://localhost:8787 with local KV, sign-in check bypassed
-npm test        # sign-in, KV storage and Access token tests, plus a route check for every Live Board question on every board
+npm test        # sign-in, KV storage and Access token tests, compressor model checks, plus a route check for every Live Board question on every board
 ```
 
 `npm run dev` sets `DEV_NO_AUTH=true` for the local server only. Never set it on the deployed Worker. To try the password sign-in locally, put `APP_PASSWORD="..."` in a `.dev.vars` file (it's gitignored) and run `npx wrangler dev`.
